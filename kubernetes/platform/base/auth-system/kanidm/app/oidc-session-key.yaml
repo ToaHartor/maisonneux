@@ -6,9 +6,8 @@
 # deployment. Per-app gates (cyberchef, bentopdf) carry their own keys in
 # their app trees.
 #
-# Labeled for Velero so a restore can recover it — losing it invalidates
-# every live plugin session (harmless, users just re-login), and the
-# kanidm-backup-key below is what would make backups unreadable.
+# Labeled for Velero so a restore can recover it — losing it only
+# invalidates live plugin sessions (harmless, users just re-login).
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

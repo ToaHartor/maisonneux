@@ -2,7 +2,8 @@
 # OAuth2 client behind the kanidm-oidc forward-auth middleware, shared by
 # the 7 *arr/media apps (sonarr, radarr, radarr4k, lidarr, prowlarr,
 # qbittorrent, jdownloader2). cyberchef and bentopdf are gated separately
-# with their own clients: see oauth2-cyberchef.yaml / oauth2-pdf.yaml.
+# with their own clients in their app trees (apps/base/services/.../
+# oauth2-cyberchef.yaml / oauth2-bentopdf.yaml).
 #
 # kaniop emits `arr-suite-kanidm-oauth2-credentials` (CLIENT_ID +
 # CLIENT_SECRET) into auth-system/; the middleware consumes CLIENT_SECRET
@@ -36,3 +37,24 @@ spec:
         - profile
         - email
         - groups
+---
+# Access-control group for the *arr forward-auth gate, co-located with the
+# arr-suite client it grants access to.
+#
+# Membership is the whole access model: the kanidm-oidc middleware asserts
+# the `groups` claim against arr-suite-users@<domain>, and the arr-suite
+# client's scopeMap grants scopes to this group.
+#
+# `members` is intentionally unset so kaniop does not manage membership
+# (the operator would remove anyone not listed). Day-to-day membership is
+# managed out-of-band with the kanidm CLI:
+#   kanidm group add-members arr-suite-users <username> -D idm_admin
+# or, declaratively, by adding the person here under `members`.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: arr-suite-users
+spec:
+  kanidmRef:
+    name: kanidm
+  description: "Forward-auth access group for the *arr stack and media tools"

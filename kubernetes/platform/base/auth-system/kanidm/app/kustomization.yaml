@@ -6,8 +6,7 @@ resources:
   - kanidm.yaml
   - certificate.yaml
   - middleware-arr-suite.yaml
-  - group-arr-suite-users.yaml
-  - group-cyberchef-users.yaml
-  - group-bentopdf-users.yaml
+  # The arr-suite OAuth2 client and its access group live in one file;
+  # the cyberchef/bentopdf clients + groups live in their app trees.
   - oauth2-arr-suite.yaml
   - oidc-session-key.yaml
