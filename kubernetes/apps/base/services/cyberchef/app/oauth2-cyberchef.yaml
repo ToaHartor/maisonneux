@@ -1,0 +1,37 @@
+---
+# The OAuth2 client for the cyberchef forward-auth gate (kanidm IdP).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the <name>-kanidm-oauth2-credentials
+# secret in THIS namespace, and the gate middleware below consumes it
+# via a same-namespace URN reference (Traefik resolves URNs in the
+# middleware's own namespace only).
+#
+# Multi-app shared clients (the *arr arr-suite) stay in the central
+# auth-system tree instead.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: cyberchef
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: cyberchef
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN}/oidc/callback
+  scopeMap:
+    # The group is declared in the central auth-system tree; membership
+    # stays CLI-managed there.
+    - group: cyberchef-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups

@@ -1,0 +1,30 @@
+---
+# 32-char encryption key for this gate's traefik-oidc-auth session/cookie
+# state (see middleware-bentopdf.yaml). Generated once by external-secrets
+# from the shared `password` ClusterGenerator; `refreshPolicy: CreatedOnce`
+# keeps the key stable for the life of the deployment.
+#
+# Labeled for Velero so a restore can recover it — losing it only
+# invalidates live plugin sessions (users re-login).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: bentopdf-oidc-secret-key
+  labels:
+    homelab/backup-resource: "true"
+spec:
+  refreshPolicy: CreatedOnce
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: ClusterGenerator
+          name: password
+  target:
+    template:
+      metadata:
+        labels:
+          homelab/backup-resource: "true"
+      data:
+        secret-key: "{{ .password }}"
+    engineVersion: v2

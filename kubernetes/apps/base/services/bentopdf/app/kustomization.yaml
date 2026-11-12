@@ -5,3 +5,9 @@ kind: Kustomization
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
+  # kanidm OIDC forward-auth gate (app-owned; the client's credentials
+  # secret is emitted into this namespace by kaniop)
+  - oauth2-bentopdf.yaml
+  - middleware-bentopdf.yaml
+  - chain-oidc-bentopdf.yaml
+  - oidc-session-key.yaml

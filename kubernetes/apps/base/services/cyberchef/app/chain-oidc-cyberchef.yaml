@@ -1,0 +1,16 @@
+---
+# Cyberchef-only forward-auth chain (own client + access group, see
+# middleware-cyberchef.yaml). The cors base middleware comes from the
+# ingress namespace, like the other chains in this repo.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: chain-oidc-cyberchef
+spec:
+  chain:
+    middlewares:
+      # - name: secure-headers
+      #   namespace: ingress
+      - name: default-cors-headers
+        namespace: ingress
+      - name: kanidm-oidc-cyberchef

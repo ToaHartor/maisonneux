@@ -5,3 +5,9 @@ kind: Kustomization
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
+  # kanidm OIDC forward-auth gate (app-owned; the client's credentials
+  # secret is emitted into this namespace by kaniop)
+  - oauth2-cyberchef.yaml
+  - middleware-cyberchef.yaml
+  - chain-oidc-cyberchef.yaml
+  - oidc-session-key.yaml
