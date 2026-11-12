@@ -6,8 +6,8 @@ resources:
   - ocirepository.yaml
   - helmrelease.yaml
   # kanidm OIDC forward-auth gate (app-owned; the client's credentials
-  # secret is emitted into this namespace by kaniop)
+  # secret is emitted into this namespace by kaniop). The gate's session
+  # key is generated via the secret/key component in ks.yaml.
   - oauth2-cyberchef.yaml
   - middleware-cyberchef.yaml
   - chain-oidc-cyberchef.yaml
-  - oidc-session-key.yaml

@@ -23,10 +23,11 @@ spec:
   plugin:
     traefik-oidc-auth:
       # 32-char session/cookie encryption key, generated once by
-      # external-secrets (oidc-session-key.yaml). The plugin requires
-      # exactly 32 characters; never ship the default. The per-app gates
-      # (cyberchef, bentopdf) keep their own keys in their app trees.
-      Secret: urn:k8s:secret:kanidm-oidc-secret-key:secret-key
+      # external-secrets via the secret/key component (ks.yaml).
+      # The plugin requires exactly 32 characters; never ship the
+      # default. The per-app gates (cyberchef, bentopdf) keep their
+      # own keys in their app trees.
+      Secret: urn:k8s:secret:kanidm-oidc-secret-key:secretKey
       # Distinct per gate: a session is bound to one OAuth2 client, so the
       # three gates keep separate session cookies (no cross-client claims).
       CookieNamePrefix: TraefikOidcAuthArr

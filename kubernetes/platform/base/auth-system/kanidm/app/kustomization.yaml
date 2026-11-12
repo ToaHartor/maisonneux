@@ -8,5 +8,5 @@ resources:
   - middleware-arr-suite.yaml
   # The arr-suite OAuth2 client and its access group live in one file;
   # the cyberchef/bentopdf clients + groups live in their app trees.
+  # The gate's session key comes from the secret/key component (ks.yaml).
   - oauth2-arr-suite.yaml
-  - oidc-session-key.yaml

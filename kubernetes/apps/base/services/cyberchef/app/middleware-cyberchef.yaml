@@ -14,9 +14,9 @@ spec:
   plugin:
     traefik-oidc-auth:
       # This gate's own session/cookie encryption key (see
-      # oidc-session-key.yaml in this tree). The plugin requires exactly
+      # via the secret/key component in ks.yaml). The plugin requires exactly
       # 32 characters.
-      Secret: urn:k8s:secret:cyberchef-oidc-secret-key:secret-key
+      Secret: urn:k8s:secret:cyberchef-oidc-secret-key:secretKey
       # Distinct per gate: a session is bound to one OAuth2 client.
       CookieNamePrefix: TraefikOidcAuthCyberchef
       Provider:

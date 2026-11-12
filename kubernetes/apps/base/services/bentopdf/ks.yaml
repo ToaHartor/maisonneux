@@ -22,6 +22,7 @@ spec:
     # relative to spec.path
     - ../../../../../common/components/proxy-application
     - ../../../../../common/components/httproute/proxyauth
+    - ../../../../../common/components/secret/key
   path: "./kubernetes/apps/base/services/bentopdf/app"
   postBuild:
     substitute:
@@ -33,6 +34,9 @@ spec:
       DESCRIPTION: PDF utilities
       GATEWAY_SVC_NAME: bentopdf
       GATEWAY_SVC_PORT: "8080"
+      ## Session key (traefik-oidc-auth plugin state, 32 chars)
+      SECRET_KEY_NAME: bentopdf-oidc-secret-key
+      SECRET_KEY_TYPE: password
       # inherited variables
       auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
