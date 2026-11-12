@@ -19,6 +19,15 @@ DEPLOYMENTS=(
   "deployment/karakeep, services, karakeep, karakeep"
   "deployment/papra, services, papra, papra"
   "deployment/obsidian-couchdb, services, obsidian-couchdb, obsidian-livesync"
+  # kanidm (auth-system): state lives on the kaniop-managed StatefulSet
+  # kanidm-default, PVC kanidm-data-0 (volumeClaimTemplate name kanidm-data,
+  # created as <template-name>-<ordinal>). kaniop re-scales the STS on its
+  # own reconcile, and the STS controller recreates the PVC right after
+  # pre_restore_deploy's delete+scale-up - the default (restore_all) path
+  # relies on --existing-resource-policy update to replace the recreated PVC
+  # with the snapshot data. If the staged path errors with "pvc already
+  # exists", re-run: kubectl delete pvc/kanidm-data-0 -n auth-system
+  "statefulset/kanidm-default, auth-system, kanidm-data-0, kanidm"
   # "statefulset/garage-gateway-gateway, operators, metadata-garage-gateway-gateway-0, garage" # TODO
   # "jellyseerr, media, jellyseerr-config, jellyseerr"
 )

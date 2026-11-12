@@ -63,6 +63,11 @@ spec:
         labels:
           # Covered by Velero's global PVC snapshot schedule.
           homelab/backup-resource: "true"
+          # The PVC is created by the kaniop-managed StatefulSet controller
+          # (not Helm), so the app label must come from the template —
+          # scripts/restore/restore_cluster.sh filters PVC restores with
+          # -l app.kubernetes.io/name=<appname>.
+          app.kubernetes.io/name: kanidm
       spec:
         accessModes:
           - ReadWriteOnce
