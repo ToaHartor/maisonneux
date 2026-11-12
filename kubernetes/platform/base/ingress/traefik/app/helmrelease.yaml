@@ -92,6 +92,14 @@ spec:
         crowdsec-bouncer:
           moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
           version: v1.4.5
+        # OIDC forward-auth gate for the *arr stack (kanidm IdP, see
+        # kubernetes/platform/base/auth-system). Loaded by yaegi at traefik boot:
+        # a broken version or unreachable GitHub at pod start takes traefik
+        # down with it — renovate bumps are PRs, not auto-merge.
+        traefik-oidc-auth:
+          moduleName: github.com/sevensolutions/traefik-oidc-auth
+          # renovate: datasource=github-releases depName=sevensolutions/traefik-oidc-auth
+          version: v0.23.0
 
     # Default certificate
     tlsStore:
