@@ -1,0 +1,38 @@
+---
+# OAuth2 client behind the kanidm-oidc forward-auth middleware, shared by
+# the 7 *arr/media apps (sonarr, radarr, radarr4k, lidarr, prowlarr,
+# qbittorrent, jdownloader2). cyberchef and bentopdf are gated separately
+# with their own clients: see oauth2-cyberchef.yaml / oauth2-pdf.yaml.
+#
+# kaniop emits `arr-suite-kanidm-oauth2-credentials` (CLIENT_ID +
+# CLIENT_SECRET) into auth-system/; the middleware consumes CLIENT_SECRET
+# via a same-namespace URN reference.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: arr-suite
+spec:
+  kanidmRef:
+    name: kanidm
+  displayname: arr suite
+  origin: https://${SUBDOMAIN}.${DOMAIN}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  redirectUrl:
+    - https://tv.${DOMAIN}/oidc/callback
+    - https://movies.${DOMAIN}/oidc/callback
+    - https://4kmovies.${DOMAIN}/oidc/callback
+    - https://music.${DOMAIN}/oidc/callback
+    - https://indexer.${DOMAIN}/oidc/callback
+    - https://torrent.${DOMAIN}/oidc/callback
+    - https://jdl.${DOMAIN}/oidc/callback
+  scopeMap:
+    # Membership in the gate group is what the middleware's assertClaims
+    # checks; it is also the app-access grant (no policy engine to maintain).
+    - group: arr-suite-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups

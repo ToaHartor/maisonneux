@@ -1,0 +1,64 @@
+---
+# Forward-auth gate for the 7 *arr/media apps (sonarr, radarr, radarr4k,
+# lidarr, prowlarr, qbittorrent, jdownloader2), replacing the authentik
+# chain-forwardauth middleware for apps that opt in (see the
+# httproute/oidcauth component + the traefik-oidc-auth plugin args in
+# platform/base/ingress/traefik).
+#
+# The traefik-oidc-auth plugin (loaded by yaegi into traefik-admin) acts as
+# the OIDC relying party: unauthenticated browsers are 302-redirected to the
+# kanidm login page; claims are validated on the token and the request is
+# passed to the upstream app once authorized.
+#
+# Secret values are NOT committed: Traefik's kubernetes provider resolves
+# `urn:k8s:secret:<name>:<key>` references against secrets in THIS
+# middleware's namespace at request time (same-namespace only — which is why
+# the middleware lives in auth-system, next to the kaniop-emitted client
+# credentials). Rotation therefore needs no traefik restart.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: kanidm-oidc
+spec:
+  plugin:
+    traefik-oidc-auth:
+      # 32-char session/cookie encryption key, generated once by
+      # external-secrets (oidc-session-key.yaml). The plugin requires
+      # exactly 32 characters; never ship the default. The per-app gates
+      # (cyberchef, bentopdf) keep their own keys in their app trees.
+      Secret: urn:k8s:secret:kanidm-oidc-secret-key:secret-key
+      # Distinct per gate: a session is bound to one OAuth2 client, so the
+      # three gates keep separate session cookies (no cross-client claims).
+      CookieNamePrefix: TraefikOidcAuthArr
+      Provider:
+        # Per-client issuer URL, not the server base URL (kanidm quirk).
+        Url: https://${SUBDOMAIN}.${DOMAIN}/oauth2/openid/arr-suite
+        ClientId: arr-suite
+        # Emitted by kaniop for the arr-suite KanidmOAuth2Client below.
+        ClientSecret: urn:k8s:secret:arr-suite-kanidm-oauth2-credentials:CLIENT_SECRET
+        UsePkce: true
+      Scopes:
+        - openid
+        - profile
+        - email
+        - groups
+      # Default UnauthenticatedBehavior (Auto): HTML requests redirect to the
+      # IdP login page, AJAX requests get a 401 — the forward-auth UX.
+      Authorization:
+        # Re-check the claims on every request so membership/revocation
+        # changes apply without re-login.
+        CheckOnEveryRequest: true
+        AssertClaims:
+          - Name: groups
+            AnyOf:
+              # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
+              - arr-suite-users@${SUBDOMAIN}.${DOMAIN}
+      SessionCookie:
+        # Apex-domain cookie so the gate covers every subdomain of the app.
+        # IdP-level SSO (the kanidm session) keeps re-logins at the other
+        # gates fast even though each gate holds its own session cookie.
+        Domain: .${DOMAIN}
+        Secure: true
+        HttpOnly: true
+        SameSite: lax
+        MaxAge: 43200 # 12h

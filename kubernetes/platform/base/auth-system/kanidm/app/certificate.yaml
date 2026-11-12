@@ -1,0 +1,62 @@
+---
+# Self-signed CA chain for the kanidm backend TLS (gateway -> kanidm),
+# mirroring the authentik internal-certificate pattern: an internal
+# service does not need a public CA (no DNS-01, no LE rate limits).
+#
+# - kanidm-ca: 10-year self-signed CA, signed by the shared homelab-issuer
+#   (system stage cert-manager tree).
+# - kanidm-cert: 360-day leaf for ${SUBDOMAIN}.${DOMAIN}; the key/cert
+#   land in the kanidm-tls secret that kaniop mounts into the server
+#   (tlsSecretName in kanidm.yaml).
+#
+# The BackendTLSPolicy (kanidm.yaml) trusts the CA via caCertificateRefs
+# -> the kanidm-ca secret. Traefik's default ClusterRole already has
+# cluster-wide secret read, so the cross-namespace reference (the policy
+# lives in auth-system next to the secret, traefik runs in ingress)
+# resolves without extra RBAC.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kanidm-ca
+spec:
+  isCA: true
+  commonName: kanidm-ca
+  secretName: kanidm-ca
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  duration: 25920h # 1080d
+  renewBefore: 1440h # 60d
+  issuerRef:
+    # Self-signed ClusterIssuer from the system cert-manager tree.
+    name: homelab-issuer
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kanidm-ca-issuer
+spec:
+  ca:
+    secretName: kanidm-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kanidm-cert
+spec:
+  dnsNames:
+    - ${SUBDOMAIN}.${DOMAIN}
+  # Emitted secret consumed by kaniop (tlsSecretName in kanidm.yaml).
+  secretName: kanidm-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  duration: 8640h # 360d
+  renewBefore: 1440h # 60d
+  usages:
+    - digital signature
+  issuerRef:
+    name: kanidm-ca-issuer
+    kind: Issuer

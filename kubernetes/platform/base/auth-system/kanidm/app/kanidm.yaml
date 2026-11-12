@@ -1,0 +1,72 @@
+---
+# Kanidm identity server (single-replica primary; HA replication can be added
+# later via a second replicaGroup + externalReplicationNodes).
+#
+# - domain/origin: "idm" is a hard-coded subdomain (not a cluster-level
+#   variable) so it can coexist with the authentik deployment on "auth"
+#   during the migration. Requires a public DNS A/AAAA record
+#   idm.<main_domain> pointing at the Traefik load balancer; the
+#   existing *.<main_domain> wildcard cert already covers the hostname.
+# - tlsSecretName: self-signed CA chain issued below (certificate.yaml,
+#   authentik-style, no public CA); the gateway BackendTLSPolicy validates
+#   it against the kanidm-ca secret via caCertificateRefs.
+# - storage: kanidm is a single embedded SQLite file — Postgres/external DBs
+#   are explicitly unsupported upstream. The PVC carries the
+#   homelab/backup-resource label so Velero's global snapshot schedule
+#   covers it; kaniop's S3 backup subsystem is experimental upstream
+#   (its docs recommend CSI/Velero snapshots as the production-grade
+#   layer), so the Velero path is the one we rely on for DR.
+apiVersion: kaniop.rs/v1beta1
+kind: Kanidm
+metadata:
+  name: kanidm
+spec:
+  domain: ${SUBDOMAIN}.${DOMAIN}
+  origin: https://${SUBDOMAIN}.${DOMAIN}
+  # kanidm/server:1.12.0 (amd64)
+  image: docker.io/kanidm/server@sha256:d996d51ee91b8694123654911d662fd7787e74b04d8b4b13a1c27d2a5aa4f225
+  logLevel: info
+  replicaGroups:
+    - name: default
+      replicas: 1
+      primaryNode: true
+      resources:
+        requests:
+          cpu: 10m
+        limits:
+          # Bound automatic worker sizing; each SQLite connection caches up to 32 MiB.
+          cpu: "2"
+          memory: 512Mi
+  # Watch all namespaces for the managed identity resources.
+  groupNamespaceSelector: {}
+  oauth2ClientNamespaceSelector: {}
+  serviceAccountNamespaceSelector: {}
+  personNamespaceSelector: {}
+  tlsSecretName: kanidm-tls
+  gateway:
+    parentRefs:
+      - name: traefik-gateway
+        namespace: ingress
+        sectionName: websecure
+    hostnames:
+      - ${SUBDOMAIN}.${DOMAIN}
+    backendTlsPolicy:
+      validation:
+        hostname: ${SUBDOMAIN}.${DOMAIN}
+        # Self-signed CA chain (certificate.yaml): trust the CA secret
+        # directly instead of the system store (no public CA involved).
+        caCertificateRefs:
+          - name: kanidm-ca
+  storage:
+    volumeClaimTemplate:
+      metadata:
+        labels:
+          # Covered by Velero's global PVC snapshot schedule.
+          homelab/backup-resource: "true"
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+        storageClassName: ${fastdata_storage}

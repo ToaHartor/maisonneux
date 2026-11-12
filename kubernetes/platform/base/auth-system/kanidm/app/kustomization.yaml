@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kanidm.yaml
+  - certificate.yaml
+  - middleware-arr-suite.yaml
+  - group-arr-suite-users.yaml
+  - group-cyberchef-users.yaml
+  - group-bentopdf-users.yaml
+  - oauth2-arr-suite.yaml
+  - oidc-session-key.yaml
