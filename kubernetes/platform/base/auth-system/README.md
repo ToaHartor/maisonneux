@@ -91,7 +91,7 @@ straight to the in-cluster kanidm — no kubectl needed:
 # run one interactive session from the tools image, tag pinned to the
 # server tag (client and server share an API version; mismatches are
 # rejected). Global flags: -H/--url (KANIDM_URL), -D/--name (KANIDM_NAME)
-podman run -it --rm kanidm/tools:1.12.0
+podman run -it --rm kanidm/tools:1.11.2
 
 # one-time auth as the domain admin (token is cached for the session)
 kanidm -H https://idm.<domain> -D idm_admin login
@@ -103,7 +103,10 @@ kanidm -H https://idm.<domain> group add-members cyberchef-users <name>    # sta
 ```
 
 - Onboarding alternative: kanidm 1.12 account self-signup (users
-  create their own account; you then staff their groups).
+  create their own account) is not available on the pinned 1.11.2
+  server — kaniop 0.22.1's version gate rejects 1.12.x. The one-time
+  reset-token link above is the onboarding path until both pins move
+  together.
 - Users self-serve password/TOTP/passkey/backup codes in the kanidm
   WebUI; administration stays on the CLI/REST API
   (`POST /v1/group/<name>/members/...`).

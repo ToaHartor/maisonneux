@@ -23,8 +23,11 @@ metadata:
 spec:
   domain: ${SUBDOMAIN}.${DOMAIN}
   origin: https://${SUBDOMAIN}.${DOMAIN}
-  # kanidm/server:1.12.0 (amd64)
-  image: docker.io/kanidm/server@sha256:d996d51ee91b8694123654911d662fd7787e74b04d8b4b13a1c27d2a5aa4f225
+  # kanidm/server:1.11.2 (amd64)
+  # Pinned to 1.11.2: kaniop 0.22.1 ships the kanidm client 1.11.2 and its
+  # version-compatibility gate (server minor <= client minor) rejects 1.12.x
+  # images. Bump both pins together once kaniop ships a 1.12 client.
+  image: docker.io/kanidm/server@sha256:d87475bf9c9cfd24872d8b25957c9fc13fc090ace09ddc37c3b25fe394b397ac
   logLevel: info
   replicaGroups:
     - name: default
