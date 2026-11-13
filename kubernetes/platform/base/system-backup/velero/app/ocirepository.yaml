@@ -10,6 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 12.2.4
-    digest: sha256:bb4065c7c307cf15089348382d4da156d355126a646822293c12447ed81c533e
+    tag: 12.2.5
+    digest: sha256:3a367b1914015a3abc2a10fdbad09689f9bd19aadd351ab03e11ac27904cce4e
   url: oci://ghcr.io/vmware-tanzu/charts/velero
