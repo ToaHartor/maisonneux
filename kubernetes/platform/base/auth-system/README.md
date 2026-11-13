@@ -1,0 +1,170 @@
+# auth-system — Kanidm IdP (kaniop + kanidm)
+
+Kanidm replaces authentik as the OIDC IdP. This tree deploys the
+kaniop operator and the Kanidm instance; the per-app forward-auth
+gates live in each app's tree (one file per client, see "Gate layout").
+
+## Layout
+
+| Path | What |
+|---|---|
+| `kaniop/` | kaniop operator (HelmRelease + OCIRepository), digest-pinned |
+| `kanidm/app/kanidm.yaml` | Kanidm CR: image pinned by digest, 1 replica, 1Gi RWO on `${fastdata_storage}`, gateway parentRef to `traefik-gateway` (ingress), backend TLS via self-signed CA chain |
+| `kanidm/app/certificate.yaml` | CA chain: `kanidm-ca` (10y, `homelab-issuer`) → `kanidm-ca-issuer` → `kanidm-tls` leaf (360d). kanidm mandates end-to-end backend TLS |
+| `kanidm/app/group-media-suite.yaml` | the `media-suite` grant group (CLI-managed, see "Membership model") |
+| app trees | `kubernetes/apps/base/media/<app>/app/oauth2-client.yaml` and `kubernetes/apps/base/services/{cyberchef,bentopdf}/app/oauth2-client.yaml`: one file per client — `KanidmOAuth2Client` + co-located `<app>-users` group + `kanidm-oidc-<app>` middleware + `chain-oidc-<app>` |
+| `kubernetes/apps/base/media/media-oidc-secret-key.yaml` | shared 32-char session key for the 7 media gates (namespace-level build; the `secret/key` component is occupied by each media app's API key). cyberchef/bentopdf use per-app keys via the `secret/key` component in their ks.yaml |
+
+## Gate layout (why a middleware per app)
+
+One middleware = one OAuth2 client = one gate: the middleware encodes
+the client's OIDC endpoint (`/oauth2/openid/<client>`), credentials,
+the `assertClaims` group that opens it, and a distinct
+`CookieNamePrefix` (the cookie is bound to one client). Per-app access
+control therefore requires per-app clients, and the namespace
+constraints pin each middleware next to its client:
+
+- kaniop emits `<client>-kanidm-oauth2-credentials` into **the client
+  CR's namespace** (no override field).
+- Traefik resolves `urn:k8s:secret:<name>:<key>` **in the
+  middleware's own namespace only** (the cross-namespace 4-part form
+  was never merged upstream).
+
+`media-suite` is the inverted-nesting grant group: it is a *member*
+of every media `<app>-users` group, and kanidm's `memberof` is a
+transitive closure, so one membership in `media-suite` puts every
+media gate group into the OIDC `groups` claim and opens all 7 media
+gates. Granting a single app = adding the person to that
+`<app>-users` group (via the CR, see below).
+
+## Admin bootstrap
+
+You do not create the admin account; kaniop does:
+
+- On first Kanidm initialization kaniop runs account recovery on the
+  built-in `admin` (superuser) and `idm_admin` (domain admin)
+  accounts and stores the generated credentials in
+  **`auth-system/kanidm-admin-passwords`**
+  (`ADMIN_USERNAME`/`ADMIN_PASSWORD`/`IDM_ADMIN_USERNAME`/
+  `IDM_ADMIN_PASSWORD`). The Kanidm CR's `Initialized=True` condition
+  means "init + admin credentials done".
+- kaniop uses those credentials itself to reconcile every identity CR
+  — no manual admin login is needed anywhere in the GitOps flow.
+- **Never** run `kanidmd recover-account admin|idm_admin` manually:
+  recovery rotates the password and makes kaniop's stored credentials
+  stale, so identity-resource reconciliation starts failing with
+  `AuthenticationFailed`. Remedy: `kubectl delete secret
+  kanidm-admin-passwords -n auth-system` and kaniop re-bootstraps.
+- For your own laptop CLI account: create a `KanidmPersonAccount` in
+  this tree (kaniop creates the person and delivers the one-time
+  credential via K8s Events on the CR by default). Grant privileges
+  either by adding the person to kanidm's `idm_admins` group (full
+  domain admin) or to a least-priv group carrying the ACPs
+  `idm_acp_people_manage` + `idm_acp_group_manage` (+
+  `idm_acp_oauth2_manage` to manage clients from the CLI).
+
+## Membership model — who lives where
+
+| Group | Managed by | Add members how |
+|---|---|---|
+| `media-suite` | **CLI** (no `members` in the CR) | `kanidm group add-members media-suite <user>` — permanent, kaniop never touches it |
+| `<app>-users` (media apps) | **kaniop** (`members: [media-suite]` is enforced) | edit the CR's `members:` in git — see warning below |
+| `<app>-users` (cyberchef, bentopdf) | **CLI** (no `members` in the CR) | CLI |
+
+**Warning (verified in kaniop source, `libs/group` + `libs/k8s-util`):**
+for kaniop-managed groups, kaniop observes the actual kanidm
+membership on every reconcile (~60s) and compares it to the CR's
+`members:` list with **set equality**; on any mismatch it re-sets the
+exact spec list (SET semantics). A CLI addition to a kaniop-managed
+group is therefore **removed on the next reconcile**. Durable
+membership in those groups only exists through the CR's `members:`.
+The git list there is structural wiring (the `media-suite` nesting)
+and should not change; all human-facing grants happen in the
+CLI-managed groups.
+
+## User management without GitOps
+
+Users never need git access. You keep the CLI (laptop), talking HTTPS
+straight to the in-cluster kanidm — no kubectl needed:
+
+```sh
+# run one interactive session from the tools image, tag pinned to the
+# server tag (client and server share an API version; mismatches are
+# rejected). Global flags: -H/--url (KANIDM_URL), -D/--name (KANIDM_NAME)
+podman run -it --rm kanidm/tools:1.12.0
+
+# one-time auth as the domain admin (token is cached for the session)
+kanidm -H https://idm.<domain> -D idm_admin login
+
+kanidm -H https://idm.<domain> person create <name> "<Display Name>"
+kanidm -H https://idm.<domain> person credential create-reset-token <name>  # one-time onboarding link
+kanidm -H https://idm.<domain> group add-members media-suite <name>        # whole media stack
+kanidm -H https://idm.<domain> group add-members cyberchef-users <name>    # standalone service
+```
+
+- Onboarding alternative: kanidm 1.12 account self-signup (users
+  create their own account; you then staff their groups).
+- Users self-serve password/TOTP/passkey/backup codes in the kanidm
+  WebUI; administration stays on the CLI/REST API
+  (`POST /v1/group/<name>/members/...`).
+
+## Backup / disaster recovery
+
+**Velero-only.** kaniop's native S3 backup/restore is experimental
+upstream (its own docs recommend CSI/Velero snapshots for
+production-grade DR), so the kaniop S3 backup manifests were dropped
+from this tree.
+
+- The Velero global schedule (daily 4am, TTL 480h) picks the kanidm
+  PVC through the `homelab/backup-resource: "true"` label on the
+  `volumeClaimTemplate`; the PVC is `kanidm-data-0`
+  (StatefulSet `kanidm-default`, both kaniop-rendered).
+- Staged per-app restore: `scripts/restore/restore_cluster.sh` has
+  the `statefulset/kanidm-default, auth-system, kanidm-data-0,
+  kanidm` entry. Caveat: kaniop rescales the STS within its 60s
+  reconcile and the STS controller auto-recreates the deleted PVC —
+  if the staged restore reports "PVC already exists", `kubectl
+  delete pvc/kanidm-data-0 -n auth-system` and retry that entry.
+  (The general recipe is in the repo AGENTS.md.)
+- **`kanidm-admin-passwords` is deliberately NOT in the Velero label
+  set** (it is created at runtime by kaniop; no CRD field to label
+  it, and a kubectl label would drift on re-bootstrap). It is
+  regenerable: after any restore, if the secret is missing, kaniop
+  re-runs account recovery on init and rewrites it; if it survived a
+  PVC-only restore, it was written once at init and never rotated, so
+  it still matches the restored DB. If you ever see
+  `AuthenticationFailed` in the kaniop logs, delete the secret to
+  force a re-bootstrap.
+
+## Cutover procedure (per app)
+
+The gates deploy dormant: no HTTPRoute references them until the app
+flips its component. The flip in `<app>/ks.yaml`:
+
+```diff
+-    - ../../../../../common/components/httproute/proxyauth
++    - ../../../../../common/components/httproute/oidcauth
+   postBuild:
+     substitute:
+       ...
++      OIDC_CHAIN: chain-oidc-<app>
+```
+
+Plan: pilot one services app (`cyberchef` or `bentopdf`), verify the
+forwardAuth flow end-to-end, then migrate the 7 media apps and the
+OIDC applications. The authentik `proxy-application` components +
+`-proxy` HelmReleases are removed in a later per-app cleanup step.
+
+## Brittle bits
+
+- `idm.` in the app-tree middlewares (`Provider.Url`,
+  `assertClaims`) is a literal: the kanidm subdomain is hardcoded in
+  `kanidm/ks.yaml` (`SUBDOMAIN: idm`), not a cluster-level variable.
+  Changing the subdomain requires updating all 9 middlewares.
+- Session-key URN key is `secretKey` (camelCase) — the `secret/key`
+  component's emitted key; the media shared key is
+  `urn:k8s:secret:media-oidc-secret-key:secretKey`.
+- The traefik-oidc-auth plugin (yaegi-compiled into the Traefik pods
+  alongside crowdsec-bouncer): a plugin load failure takes the whole
+  traefik-admin deployment down, so version bumps must not
+  auto-merge.
