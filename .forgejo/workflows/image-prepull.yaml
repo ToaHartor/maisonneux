@@ -272,7 +272,10 @@ jobs:
           name="${rest%%[:@]*}"
           ref="${rest#"$name"}"
           echo "warming zot cache: ${image}"
-          mise exec "crane@${CRANE_VERSION}" -- crane --insecure pull "${ZOT_URL}/${registry}/${name}${ref}"
+          # crane 0.21+ changed the pull signature to `pull IMAGE TARBALL`
+          # (MinimumNArgs(2)); the fetch through zot is what warms the
+          # cache, so the tarball goes to /dev/null (nothing is kept)
+          mise exec "crane@${CRANE_VERSION}" -- crane --insecure pull "${ZOT_URL}/${registry}/${name}${ref}" /dev/null
 
   scan:
     name: Image Pre-pull - Scan
