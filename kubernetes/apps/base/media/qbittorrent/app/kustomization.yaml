@@ -6,3 +6,9 @@ resources:
   - gluetun-config.yaml
   - ocirepository.yaml
   - helmrelease.yaml
+  # kanidm OIDC forward-auth gate (app-owned; kaniop emits the
+  # client credentials into this namespace; the session key is
+  # shared in the media namespace build)
+  - oauth2-qbittorrent.yaml
+  - middleware-qbittorrent.yaml
+  - chain-oidc-qbittorrent.yaml

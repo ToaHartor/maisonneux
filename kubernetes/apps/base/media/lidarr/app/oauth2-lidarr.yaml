@@ -1,0 +1,61 @@
+---
+# The OAuth2 client for the lidarr forward-auth gate (kanidm IdP).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the lidarr-kanidm-oauth2-credentials
+# secret in THIS namespace, and the gate middleware below consumes it
+# via a same-namespace URN reference (Traefik resolves URNs in the
+# middleware's own namespace only).
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: lidarr
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Lidarr
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN}/oidc/callback
+  scopeMap:
+    # The gate group is declared in this file (below); the suite-grant
+    # group media-suite lives in the auth-system tree.
+    - group: lidarr-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+---
+# Access-control group for the lidarr forward-auth gate, co-located with
+# the client it grants access to.
+#
+# Inverted suite nesting: this group lists the media-suite grant group
+# as a MEMBER. kanidm's memberof is transitive, so anyone who is a
+# member of media-suite is (transitively) a member of this group too,
+# and the OIDC `groups` claim carries it - one membership in
+# media-suite opens every media gate. Granting a single app means
+# adding the person to this group directly (kanidm CLI or a line
+# under `members`), which opens only this gate.
+#
+# `members` is managed by kaniop: it enforces the exact list below, so
+# day-to-day suite membership happens in media-suite (CLI-managed),
+# not here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: lidarr-users
+spec:
+  kanidmRef:
+    # Cross-namespace: the Kanidm instance lives in auth-system.
+    name: kanidm
+    namespace: auth-system
+  description: "Forward-auth access group for lidarr (nested into the media-suite grant group)"
+  members:
+    - media-suite

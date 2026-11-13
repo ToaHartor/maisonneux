@@ -1,0 +1,24 @@
+---
+# Suite-grant group for the media stack: one membership here opens
+# every media forward-auth gate.
+#
+# How it works (inverted nesting): each media app's gate group
+# (sonarr-users, radarr-users, ...) lists THIS group as a member, and
+# kanidm's memberof is transitive - so anyone in media-suite is
+# transitively a member of every media gate group, and the OIDC
+# `groups` claim carries all of them. Each gate's assertClaims then
+# matches and the app opens.
+#
+# Grant the suite:  kanidm group add-members media-suite <user>
+# Grant one app:    kanidm group add-members <app>-users <user>
+#
+# Membership is intentionally NOT kaniop-managed (no `members` here):
+# day-to-day staffing happens out-of-band with the kanidm CLI.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: media-suite
+spec:
+  kanidmRef:
+    name: kanidm
+  description: "Suite grant group: membership opens every media forward-auth gate (inverted nesting)"

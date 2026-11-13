@@ -6,3 +6,9 @@ resources:
   - ocirepository.yaml
   - helmrelease.yaml
   - dashboard.yaml
+  # kanidm OIDC forward-auth gate (app-owned; kaniop emits the
+  # client credentials into this namespace; the session key is
+  # shared in the media namespace build)
+  - oauth2-sonarr.yaml
+  - middleware-sonarr.yaml
+  - chain-oidc-sonarr.yaml

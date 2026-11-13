@@ -23,9 +23,6 @@ spec:
       namespace: auth-system
   interval: 1h
   path: "./kubernetes/platform/base/auth-system/kanidm/app"
-  components:
-    # relative to spec.path
-    - ../../../../../common/components/secret/key
   postBuild:
     substitute:
       APP: kanidm
@@ -35,9 +32,6 @@ spec:
       # so the existing *.${main_domain} wildcard cert already covers it.
       SUBDOMAIN: idm
       DOMAIN: ${main_domain}
-      ## Session key (traefik-oidc-auth plugin state, 32 chars)
-      SECRET_KEY_NAME: kanidm-oidc-secret-key
-      SECRET_KEY_TYPE: password
       # inherited variables
       main_domain: ${main_domain}
       fastdata_storage: ${fastdata_storage}

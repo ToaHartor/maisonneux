@@ -23,7 +23,7 @@ spec:
     - ../../../../../common/components/proxy-application
     - ../../../../../common/components/cnpg/db
     - ../../../../../common/components/cnpg/log-db
-    - ../../../../../common/components/httproute/proxyauth
+    - ../../../../../common/components/httproute/oidcauth
     - ../../../../../common/components/secret/key
   path: "./kubernetes/apps/base/media/sonarr/app"
   postBuild:
@@ -41,6 +41,8 @@ spec:
       ## Gateway
       GATEWAY_SVC_NAME: sonarr
       GATEWAY_SVC_PORT: "8989"
+      ## OIDC gate
+      OIDC_CHAIN: chain-oidc-sonarr
       ## API key
       SECRET_KEY_NAME: sonarr-api-key
       SECRET_KEY_TYPE: api-key

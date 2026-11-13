@@ -5,6 +5,8 @@ kind: Kustomization
 namespace: media
 resources:
   - ./namespace.yaml
+  # shared session key for the media traefik-oidc-auth gates
+  - ./media-oidc-secret-key.yaml
   - ./jellyfin/ks.yaml
   - ./jdownloader2/ks.yaml
   - ./jellystat/ks.yaml

@@ -7,8 +7,9 @@
 # via a same-namespace URN reference (Traefik resolves URNs in the
 # middleware's own namespace only).
 #
-# Multi-app shared clients (the *arr arr-suite) stay in the central
-# auth-system tree instead.
+# The 7 media apps have the same per-app pattern in their own trees
+# (apps/base/media/<app>/app/oauth2-<app>.yaml), linked by the
+# central media-suite grant group in the auth-system tree.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmOAuth2Client
 metadata:
@@ -39,8 +40,9 @@ spec:
 # Access-control group for the bentopdf forward-auth gate, co-located with
 # the client it grants access to.
 #
-# Separate from arr-suite-users on purpose: bentopdf is a standalone
-# service, not part of the *arr stack, so it can be staffed independently.
+# Standalone access group: bentopdf is a single service, staffed
+# independently of the media stack (media-suite grant group) and of
+# cyberchef.
 #
 # `members` is intentionally unset so kaniop does not manage membership
 # (the operator would remove anyone not listed). Day-to-day membership is

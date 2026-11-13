@@ -5,5 +5,4 @@ kind: Component
 resources:
   - chain-default.yaml
   - chain-forwardauth.yaml
-  - chain-oidc.yaml
   - chain-local.yaml

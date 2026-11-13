@@ -5,3 +5,9 @@ kind: Kustomization
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
+  # kanidm OIDC forward-auth gate (app-owned; kaniop emits the
+  # client credentials into this namespace; the session key is
+  # shared in the media namespace build)
+  - oauth2-jdownloader2.yaml
+  - middleware-jdownloader2.yaml
+  - chain-oidc-jdownloader2.yaml

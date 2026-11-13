@@ -25,12 +25,13 @@ spec:
 
       # OIDC forward-auth gate (kanidm via traefik-oidc-auth).
       # Opt-in replacement for httproute/proxyauth: an app switches by
-      # replacing the proxyauth component with this one in its ks.yaml.
-      # OIDC_CHAIN selects which gate (defaults to the *arr chain-oidc);
-      # cyberchef/bentopdf set OIDC_CHAIN: chain-oidc-cyberchef / -bentopdf.
+      # replacing the proxyauth component with this one in its ks.yaml
+      # and setting OIDC_CHAIN to its gate's chain (each app has its own
+      # client + chain in its app tree; the media namespace also shares
+      # a session key, see apps/base/media/media-oidc-secret-key.yaml).
       filters:
         - type: ExtensionRef
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: ${OIDC_CHAIN:=chain-oidc}
+            name: ${OIDC_CHAIN}
