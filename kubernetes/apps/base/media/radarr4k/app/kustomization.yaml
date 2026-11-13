@@ -5,9 +5,8 @@ kind: Kustomization
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
-  # kanidm OIDC forward-auth gate (app-owned; kaniop emits the
-  # client credentials into this namespace; the session key is
-  # shared in the media namespace build)
-  - oauth2-radarr4k.yaml
-  - middleware-radarr4k.yaml
-  - chain-oidc-radarr4k.yaml
+  # kanidm OIDC forward-auth gate: one file per client (client +
+  # gate group + traefik-oidc-auth middleware + chain). Deployed
+  # dormant until the app's ks.yaml switches proxyauth -> oidcauth;
+  # the session key is shared in the media namespace build.
+  - oauth2-client.yaml

@@ -23,7 +23,7 @@ spec:
     - ../../../../../common/components/proxy-application
     - ../../../../../common/components/cnpg/db
     - ../../../../../common/components/cnpg/log-db
-    - ../../../../../common/components/httproute/oidcauth
+    - ../../../../../common/components/httproute/proxyauth
     - ../../../../../common/components/secret/key
   path: "./kubernetes/apps/base/media/lidarr/app"
   postBuild:
@@ -41,8 +41,6 @@ spec:
       ## Gateway
       GATEWAY_SVC_NAME: lidarr
       GATEWAY_SVC_PORT: "8686"
-      ## OIDC gate
-      OIDC_CHAIN: chain-oidc-lidarr
       ## API key
       SECRET_KEY_NAME: lidarr-api-key
       SECRET_KEY_TYPE: api-key

@@ -23,7 +23,7 @@ spec:
     - ../../../../../common/components/proxy-application
     - ../../../../../common/components/cnpg/db
     - ../../../../../common/components/cnpg/log-db
-    - ../../../../../common/components/httproute/oidcauth
+    - ../../../../../common/components/httproute/proxyauth
     - ../../../../../common/components/secret/key
   path: "./kubernetes/apps/base/media/radarr4k/app"
   postBuild:
@@ -41,8 +41,6 @@ spec:
       ## Gateway
       GATEWAY_SVC_NAME: radarr4k
       GATEWAY_SVC_PORT: "7878"
-      ## OIDC gate
-      OIDC_CHAIN: chain-oidc-radarr4k
       ## API key
       SECRET_KEY_NAME: radarr4k-api-key
       SECRET_KEY_TYPE: api-key
