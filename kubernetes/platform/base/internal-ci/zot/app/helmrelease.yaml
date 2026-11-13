@@ -69,6 +69,18 @@ spec:
       enabled: true
 
     mountConfig: true
+    # Retention: policies match first-to-last (doublestar globs on the repo name,
+    # no exclusion patterns exist), so the sync-destination policy must come
+    # before the ** catch-all. deleteUntagged=false is the sticky-cache switch:
+    # it makes zot NEVER delete untagged content in those repos (keepUntagged
+    # windows are ignored once deleteUntagged=false — verified in
+    # zot 2.1.23 pkg/retention/retention.go HasDeleteUntagged). The on-demand
+    # pull-through cache is entirely untagged/digest-only, so without this GC
+    # (24h, gcDelay 2h) evicts cache blobs and leaves images "partially
+    # present" — the node-side pulls then fail with containerd
+    # "failed size validation" / blob-not-found. Cost: unbounded growth of the
+    # synced cache in the Garage S3 bucket (bounded in practice: the cluster
+    # only pulls a few hundred distinct image:tag pairs).
     configFiles:
       config.json: |-
         {
@@ -83,6 +95,18 @@ spec:
             "gcInterval": "24h",
             "retention": {
               "policies": [
+                {
+                  "repositories": [
+                    "docker.io/**",
+                    "ghcr.io/**",
+                    "quay.io/**",
+                    "registry.gitlab.com/**",
+                    "gcr.io/**",
+                    "registry.k8s.io/**",
+                    "nvcr.io/**"
+                  ],
+                  "deleteUntagged": false
+                },
                 {
                   "repositories": ["**"],
                   "keepUntagged": {
