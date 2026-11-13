@@ -113,7 +113,7 @@ spec:
         MaxAge: 43200 # 12h
 ---
 # sonarr-only forward-auth chain (own client + access group, see
-# middleware-sonarr.yaml). The cors base middleware comes from the
+# oauth2-client.yaml). The cors base middleware comes from the
 # ingress namespace, like the other chains in this repo.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

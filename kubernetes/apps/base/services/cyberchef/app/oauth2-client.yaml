@@ -8,7 +8,7 @@
 # middleware's own namespace only).
 #
 # The 7 media apps have the same per-app pattern in their own trees
-# (apps/base/media/<app>/app/oauth2-<app>.yaml), linked by the
+# (apps/base/media/<app>/app/oauth2-client.yaml), linked by the
 # central media-suite grant group in the auth-system tree.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmOAuth2Client
@@ -110,7 +110,7 @@ spec:
         MaxAge: 43200 # 12h
 ---
 # Cyberchef-only forward-auth chain (own client + access group, see
-# middleware-cyberchef.yaml). The cors base middleware comes from the
+# oauth2-client.yaml). The cors base middleware comes from the
 # ingress namespace, like the other chains in this repo.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

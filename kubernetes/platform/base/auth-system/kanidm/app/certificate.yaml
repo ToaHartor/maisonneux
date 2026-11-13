@@ -3,7 +3,7 @@
 # mirroring the authentik internal-certificate pattern: an internal
 # service does not need a public CA (no DNS-01, no LE rate limits).
 #
-# - kanidm-ca: 10-year self-signed CA, signed by the shared homelab-issuer
+# - kanidm-ca: 3-year self-signed CA, signed by the shared homelab-issuer
 #   (system stage cert-manager tree).
 # - kanidm-cert: 360-day leaf for ${SUBDOMAIN}.${DOMAIN}; the key/cert
 #   land in the kanidm-tls secret that kaniop mounts into the server
