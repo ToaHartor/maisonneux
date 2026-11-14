@@ -4,6 +4,14 @@ Kanidm replaces authentik as the OIDC IdP. This tree deploys the
 kaniop operator and the Kanidm instance; the per-app forward-auth
 gates live in each app's tree (one file per client, see "Gate layout").
 
+The tree is included in the platform trees of **both** production
+and staging: each cluster gets its own operator, IdP and session
+data (staging's domain is `idm.staging.<main_domain>` via the
+cluster-level `main_domain` variable, so the two instances never
+collide). The gate Kustomizations in the shared app trees carry
+`dependsOn: kaniop (auth-system)` so their first apply never races
+the operator/CRD install.
+
 ## Layout
 
 | Path | What |
