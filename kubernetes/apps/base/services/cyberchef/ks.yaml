@@ -8,6 +8,14 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: cyberchef
+  dependsOn:
+    # The kanidm OIDC gate resources (oauth2-client.yaml) are
+    # kaniop-managed CRs: the CRDs are installed with the kaniop
+    # operator and it emits the credentials secrets the gate
+    # middlewares reference. Ks CRs live in their own targetNamespace,
+    # so the dependency names it explicitly.
+    - name: kaniop
+      namespace: auth-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

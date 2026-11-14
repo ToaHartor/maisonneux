@@ -14,6 +14,7 @@ spec:
     # Kustomization CRs live in their own targetNamespace, so the
     # dependency must name the namespace explicitly.
     - name: kaniop
+      namespace: auth-system
     - name: traefik
       namespace: ingress
   healthChecks:
