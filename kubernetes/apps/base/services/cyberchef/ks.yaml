@@ -29,7 +29,7 @@ spec:
   components:
     # relative to spec.path
     - ../../../../../common/components/proxy-application
-    - ../../../../../common/components/httproute/proxyauth
+    - ../../../../../common/components/httproute/oidcauth
     - ../../../../../common/components/secret/key
   path: "./kubernetes/apps/base/services/cyberchef/app"
   postBuild:
@@ -45,6 +45,8 @@ spec:
       ## Session key (traefik-oidc-auth plugin state, 32 chars)
       SECRET_KEY_NAME: cyberchef-oidc-secret-key
       SECRET_KEY_TYPE: password
+      # kanidm OIDC gate chain (one middleware chain per OAuth2 client)
+      OIDC_CHAIN: chain-oidc-cyberchef
       # inherited variables
       auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
