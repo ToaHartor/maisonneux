@@ -221,15 +221,17 @@ HOSTS=$(mktemp /tmp/kanidm-hosts.XXXXXX)
 cat /etc/hosts > "$HOSTS"
 echo "127.0.0.1 ${DOMAIN}" >> "$HOSTS"
 
-# 3. first run: print the idm_admin password (from kaniop's bootstrap secret)
-if [ ! -s "$TOKEN_FILE" ]; then
-  echo "==> not logged in yet: 'kanidm login' will prompt; idm_admin password:"
-  kubectl get secret -n auth-system kanidm-admin-passwords -o jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d
-  echo
-fi
+# 3. idm_admin password (from kaniop's bootstrap secret), for the
+#    non-interactive login below: the hidden KANIDM_PASSWORD flag skips
+#    the password prompt (verified in the 1.11.2 CLI source), so the
+#    session refreshes itself every time the task starts
+ADMIN_PASS=$(kubectl get secret -n auth-system kanidm-admin-passwords -o jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d)
 
 # 4. interactive CLI session: host networking reaches the port-forward, the token
-#    cache volume makes 'kanidm login' stick across runs (auto-login after once)
+#    cache volume persists across runs, and the login at start (password from
+#    KANIDM_PASSWORD) refreshes the cached token so expired sessions never
+#    surface. If MFA is ever added to idm_admin, the second-step prompt will
+#    block here by design.
 docker run -it --rm \
   --network host \
   -v "$TOKEN_FILE:/root/.cache/kanidm_tokens" \
@@ -238,8 +240,9 @@ docker run -it --rm \
   -e KANIDM_URL=https://${DOMAIN}:${PORT} \
   -e KANIDM_NAME=idm_admin \
   -e KANIDM_CA_PATH=/tmp/kanidm-ca.pem \
+  -e KANIDM_PASSWORD="$ADMIN_PASS" \
   kanidm/tools:1.11.2 \
-  /bin/sh -c 'if [ ! -s /root/.cache/kanidm_tokens ]; then echo "not logged in: run  kanidm login  (password printed above)"; fi; exec bash'
+  /bin/sh -c 'if ! kanidm login; then echo "auto-login failed; retry manually with: kanidm login"; fi; exec bash'
 '''
 
 

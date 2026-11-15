@@ -97,8 +97,10 @@ straight to the in-cluster kanidm — no kubectl needed:
 
 ```sh
 # entrypoint: the mise task (repo root) — port-forwards the kanidm
-# service, auto-logs in via the cached token (first run: 'kanidm
-# login', password printed from the kanidm-admin-passwords secret)
+# service and auto-logs in: every start refreshes the cached token
+# non-interactively via the KANIDM_PASSWORD flag (idm_admin password
+# from the kanidm-admin-passwords secret), so expired sessions never
+# surface; 'kanidm login' stays as the manual fallback
 mise kanidm                     # current kubectl context
 mise kanidm staging             # switch context first
 ```
