@@ -96,9 +96,27 @@ Users never need git access. You keep the CLI (laptop), talking HTTPS
 straight to the in-cluster kanidm — no kubectl needed:
 
 ```sh
-# run one interactive session from the tools image, tag pinned to the
-# server tag (client and server share an API version; mismatches are
-# rejected). Global flags: -H/--url (KANIDM_URL), -D/--name (KANIDM_NAME)
+# entrypoint: the mise task (repo root) — port-forwards the kanidm
+# service, auto-logs in via the cached token (first run: 'kanidm
+# login', password printed from the kanidm-admin-passwords secret)
+mise kanidm                     # current kubectl context
+mise kanidm staging             # switch context first
+```
+
+The task wraps the tools image (tag must match the server tag —
+client and server share an API version; mismatches are rejected)
+behind the port-forward, pinning the IdP's FQDN (Kanidm
+`spec.domain`) to 127.0.0.1 in the container's /etc/hosts so the
+connection is made as `https://<domain>:8443` and the certificate
+SAN matches without any hostname-verification skip (the CLI's
+`KANIDM_SKIP_HOSTNAME_VERIFICATION` is unusable: the underlying
+reqwest builder only accepts disabled hostname verification in
+tls_certs_only mode, which the 1.11.2 CLI never enables), then
+trusts the self-signed `kanidm-ca` secret as the CA anchor:
+
+```sh
+# equivalent manual invocation, via the public domain instead
+# (global flags: -H/--url (KANIDM_URL), -D/--name (KANIDM_NAME))
 podman run -it --rm kanidm/tools:1.11.2
 
 # one-time auth as the domain admin (token is cached for the session)
@@ -168,6 +186,19 @@ OIDC applications. The authentik `proxy-application` components +
 
 ## Brittle bits
 
+- The backend TLS chain is `kanidm-tls` (leaf, SAN
+  `idm.${DOMAIN}`) signed by the self-signed `kanidm-ca` anchor,
+  trusted in-cluster via the BackendTLSPolicy `caCertificateRefs`
+  and by the CLI task (`KANIDM_CA_PATH`). If either secret ever
+  holds a corrupt cert (symptom: TLS clients fail with
+  `UnknownIssuer`; the `mise kanidm` task's preflight catches a
+  broken key and exits early), regenerate with
+  `kubectl delete secret -n auth-system kanidm-ca kanidm-tls` —
+  cert-manager re-issues the CA keypair and the leaf from the
+  Certificate objects still managed by this tree, and the kanidm
+  pod restarts onto the new leaf. Both secrets are regenerable
+  state (the CA keypair exists nowhere else), so nothing is lost.
+  The `kanidm-admin-passwords` secret is untouched by the rotation.
 - `idm.` in the app-tree middlewares (`Provider.Url`,
   `assertClaims`) is a literal: the kanidm subdomain is hardcoded in
   `kanidm/ks.yaml` (`SUBDOMAIN: idm`), not a cluster-level variable.

@@ -139,6 +139,110 @@ docker run -it --network host --mount "type=bind,src=${HOME}/.kube/config,dst=/r
 
 """
 
+[tasks.kanidm-cli]
+description = "Run the kanidm CLI against the in-cluster IdP (port-forward + cached login; optional environment arg: production|staging)"
+alias = "kanidm"
+usage = '''
+arg "<environment>" help="Target kubectl context (optional; default: current context)" default=""
+'''
+run = '''
+set -e
+
+# optional: switch kubectl context first (mise run context <environment>)
+if [ -n "${usage_environment:-}" ]; then
+  mise run context "${usage_environment}"
+fi
+echo "==> kubectl context: $(kubectl config current-context 2>&1)"
+
+PORT=8443
+PF=""
+CA=""
+HOSTS=""
+cleanup() {
+  [ -n "$PF" ] && kill "$PF" 2>/dev/null
+  [ -n "$CA" ] && rm -f "$CA"
+  [ -n "$HOSTS" ] && rm -f "$HOSTS"
+}
+trap cleanup EXIT INT TERM
+
+# 0. the IdP's FQDN (from the Kanidm CR; both clusters share it today)
+DOMAIN=$(kubectl get kanidm kanidm -n auth-system -o jsonpath='{.spec.domain}')
+if [ -z "$DOMAIN" ]; then
+  echo "could not read spec.domain from Kanidm/kanidm in auth-system" >&2
+  exit 1
+fi
+
+# 1. reach kanidm through a local port-forward (reuses one that is already up)
+if python3 -c "import socket; socket.create_connection(('127.0.0.1', ${PORT}), 1).close()" 2>/dev/null; then
+  echo "==> reusing an existing port-forward on 127.0.0.1:${PORT}"
+else
+  kubectl port-forward -n auth-system svc/kanidm ${PORT} > /dev/null 2>&1 &
+  PF=$!
+  for _ in $(seq 50); do
+    python3 -c "import socket; socket.create_connection(('127.0.0.1', ${PORT}), 1).close()" 2>/dev/null && break
+    sleep 0.2
+  done
+fi
+
+# 2. CA anchor (self-signed kanidm-ca) + persistent token cache + local DNS
+#    pin: the container reaches the port-forward as https://$DOMAIN:${PORT},
+#    so the cert SAN matches and no hostname-verification skip is needed
+#    (the CLI's KANIDM_SKIP_HOSTNAME_VERIFICATION is unusable: reqwest only
+#    accepts disabled hostname verification in tls_certs_only mode, which the
+#    kanidm 1.11.2 CLI never enables).
+CA=$(mktemp /tmp/kanidm-ca.XXXXXX)
+if ! CA_B64=$(kubectl get secret -n auth-system kanidm-ca -o jsonpath='{.data.tls\.crt}' 2>&1); then
+  echo "ERROR: kubectl failed to read auth-system/kanidm-ca; check the context's API endpoint is reachable:" >&2
+  echo "  kubectl get --request-timeout=5s secret -n auth-system kanidm-ca" >&2
+  echo "--- kubectl said: $CA_B64" >&2
+  exit 1
+fi
+echo "$CA_B64" | base64 -d > "$CA"
+# preflight: refuse to start on a missing or corrupt CA anchor (a corrupt cert
+# makes every TLS connection fail with UnknownIssuer; a healthy cert parses)
+if [ ! -s "$CA" ]; then
+  echo "ERROR: the kanidm-ca secret has no tls.crt data." >&2
+  echo "Wait until 'kubectl get certificate -n auth-system' shows READY again, then retry." >&2
+  exit 1
+fi
+if ! openssl x509 -in "$CA" -noout -pubkey -out /dev/null 2>&1; then
+  echo "ERROR: the kanidm-ca secret holds an unusable certificate (public key does not parse)." >&2
+  echo "Regenerate the chain: kubectl delete secret -n auth-system kanidm-ca kanidm-tls" >&2
+  echo "(cert-manager re-issues both; the kanidm pod restarts onto the new leaf)" >&2
+  exit 1
+fi
+TOKEN_FILE="$HOME/.cache/kanidm-mtn/kanidm_tokens"
+mkdir -p "$(dirname "$TOKEN_FILE")"
+# seed with a valid (empty) token cache on cold start: an empty file makes
+# the CLI warn 'EOF while parsing a value' before the first login
+# (the kanidm book's documented seed is exactly '{}')
+[ -s "$TOKEN_FILE" ] || echo '{}' > "$TOKEN_FILE"
+HOSTS=$(mktemp /tmp/kanidm-hosts.XXXXXX)
+cat /etc/hosts > "$HOSTS"
+echo "127.0.0.1 ${DOMAIN}" >> "$HOSTS"
+
+# 3. first run: print the idm_admin password (from kaniop's bootstrap secret)
+if [ ! -s "$TOKEN_FILE" ]; then
+  echo "==> not logged in yet: 'kanidm login' will prompt; idm_admin password:"
+  kubectl get secret -n auth-system kanidm-admin-passwords -o jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d
+  echo
+fi
+
+# 4. interactive CLI session: host networking reaches the port-forward, the token
+#    cache volume makes 'kanidm login' stick across runs (auto-login after once)
+docker run -it --rm \
+  --network host \
+  -v "$TOKEN_FILE:/root/.cache/kanidm_tokens" \
+  -v "$CA:/tmp/kanidm-ca.pem:ro" \
+  -v "$HOSTS:/etc/hosts:ro" \
+  -e KANIDM_URL=https://${DOMAIN}:${PORT} \
+  -e KANIDM_NAME=idm_admin \
+  -e KANIDM_CA_PATH=/tmp/kanidm-ca.pem \
+  kanidm/tools:1.11.2 \
+  /bin/sh -c 'if [ ! -s /root/.cache/kanidm_tokens ]; then echo "not logged in: run  kanidm login  (password printed above)"; fi; exec bash'
+'''
+
+
 [tasks.generate-uuid]
 description = "Use python to generate a UUIDv4 for groups"
 alias = "uuid"
@@ -262,3 +366,4 @@ mise run ctx "${ENVIRONMENT}"
 echo "Restoring cluster ${ENVIRONMENT}"
 bash scripts/restore/restore.sh
 '''
+

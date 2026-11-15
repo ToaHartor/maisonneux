@@ -188,6 +188,7 @@ Components are reusable Kustomize configurations in `kubernetes/common/component
   - `mise run krr <environment>` — run Kubernetes Resource Recommendations on a target cluster
   - `mise run renovate` — run Renovate on local git repository (`--dry` flag previews without creating PRs)
   - `mise run generate-uuid` — generate a UUIDv4 for authentik groups with python (alias `uuid`)
+  - `mise run kanidm [production|staging]` — interactive kanidm CLI against the in-cluster IdP: port-forwards `auth-system/kanidm` to localhost, auto-logs in via the cached token (first run prints the idm_admin password; alias `kanidm`)
   - `mise run devenv start / mise run devenv stop` — start/stop the development stack (local forgejo, zot...)
 - **Tool management**: `mise.toml` manages required tools (e.g. `flate`, `talosctl`). Run `mise install` to set up the environment.
 - **Validate locally**: Run `flate` before pushing GitOps changes:
