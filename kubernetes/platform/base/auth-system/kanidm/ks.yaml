@@ -28,12 +28,17 @@ spec:
     substitute:
       APP: kanidm
       ## IdP subdomain
-      # Hard-coded on purpose: "idm" coexists with the authentik
-      # deployment on "auth" during the migration. Single-label,
-      # so the existing *.${main_domain} wildcard cert already covers it.
-      SUBDOMAIN: idm
+      # Kanidm owns the auth_subdomain cluster variable (value: "auth");
+      # single-label, so the existing *.${main_domain} wildcard cert
+      # already covers it. The variable is FROZEN: the rendered value
+      # is kanidm's DB-baked SPN domain (the CR field is CEL-locked
+      # against updates), so a terraform flip of auth_subdomain would
+      # break the Kanidm CR apply — moving the domain goes through
+      # the offline rename runbook below instead.
+      SUBDOMAIN: ${auth_subdomain}
       DOMAIN: ${main_domain}
       # inherited variables
+      auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
       fastdata_storage: ${fastdata_storage}
   prune: true

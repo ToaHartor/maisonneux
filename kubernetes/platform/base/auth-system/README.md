@@ -6,7 +6,7 @@ gates live in each app's tree (one file per client, see "Gate layout").
 
 The tree is included in the platform trees of **both** production
 and staging: each cluster gets its own operator, IdP and session
-data (staging's domain is `idm.staging.<main_domain>` via the
+data (staging's domain is `auth.staging.<main_domain>` via the
 cluster-level `main_domain` variable, so the two instances never
 collide). The gate Kustomizations in the shared app trees carry
 `dependsOn: kaniop (auth-system)` so their first apply never races
@@ -122,12 +122,12 @@ trusts the self-signed `kanidm-ca` secret as the CA anchor:
 podman run -it --rm kanidm/tools:1.11.2
 
 # one-time auth as the domain admin (token is cached for the session)
-kanidm -H https://idm.<domain> -D idm_admin login
+kanidm -H https://auth.<domain> -D idm_admin login
 
-kanidm -H https://idm.<domain> person create <name> "<Display Name>"
-kanidm -H https://idm.<domain> person credential create-reset-token <name>  # one-time onboarding link
-kanidm -H https://idm.<domain> group add-members media-suite <name>        # whole media stack
-kanidm -H https://idm.<domain> group add-members cyberchef-users <name>    # standalone service
+kanidm -H https://auth.<domain> person create <name> "<Display Name>"
+kanidm -H https://auth.<domain> person credential create-reset-token <name>  # one-time onboarding link
+kanidm -H https://auth.<domain> group add-members media-suite <name>        # whole media stack
+kanidm -H https://auth.<domain> group add-members cyberchef-users <name>    # standalone service
 ```
 
 - Onboarding alternative: kanidm 1.12 account self-signup (users
@@ -167,6 +167,61 @@ from this tree.
   `AuthenticationFailed` in the kaniop logs, delete the secret to
   force a re-bootstrap.
 
+## Renaming the domain (idm. → auth., 2026-11)
+
+The kanidm domain (`spec.domain`) is the SPN domain baked into the
+SQLite DB; it cannot be edited in place — the Kaniop CRD CEL-guards
+it (`self == oldSelf`, "Domain cannot be changed.") — and the server
+silently keeps the DB value if the config disagrees. The supported
+mechanism is an **offline migration** (`kanidmd domain rename`,
+verified present in the pinned 1.11.2 server; kanidm book
+"Domain Rename") that rewrites the DB domain and regenerates every
+SPN in place. What survives: persons, passwords, groups,
+memberships, OAuth2 clients. What dies: **all enrolled passkeys**
+(official lockout warning — ensure every account has a password or
+backup code first) and active sessions (one re-login).
+
+The host swap (kanidm `idm.` → `auth.` while authentik holds
+`auth.`) lands as two paired GitOps commits in the same window:
+kanidm's `SUBDOMAIN` (this tree) and the 9 gate middlewares switch
+from the hard-coded `idm` to the `auth_subdomain` cluster variable
+(value `auth` — terraform untouched, the variable is frozen as
+kanidm's subdomain from then on), and every `${auth_subdomain}`
+reference in the authentik tree and its consumer apps becomes a
+hard-coded `idm`, re-hosting authentik on the freed `idm.` label
+without any terraform apply or in-cluster ConfigMap patch.
+The wildcard cert covers both single labels; no DNS or cert work.
+
+Per-cluster procedure (run on **both** production and staging
+before pushing the flip commit — the CR update is admission-rejected
+while the old CR exists):
+
+```sh
+kubectl scale deploy kaniop -n auth-system --replicas=0   # stop the enforcer
+kubectl scale statefulset kanidm-default -n auth-system --replicas=0   # stop the server (PVC untouched — only STS *object* deletion kills it)
+kubectl delete kanidm kanidm -n auth-system
+# the CR sticks on kaniop's finalizer (operator is down) → strip it:
+kubectl patch kanidm kanidm -n auth-system -p '{"finalizers":null}'
+
+# one-shot rename pod: pinned server image, the RWO PVC,
+# node affinity to the node hosting the PVC, new domain envs
+# (envs are the ServerConfig overlay kanidmd reads:
+#  KANIDM_DOMAIN=auth.<main_domain>
+#  KANIDM_ORIGIN=https://auth.<main_domain>
+#  KANIDM_DB_PATH=/data/kanidm.db)
+# command: ["/sbin/kanidmd", "domain", "rename"]
+# → wait for Completed, check the log, delete the pod
+
+# push the flip commit NOW: Flux creates the CR fresh (CEL only
+# guards updates), kaniop rebuilds the STS on the existing PVC
+kubectl scale deploy kaniop -n auth-system --replicas=1
+```
+
+Expected outcome: a short IdP outage (~5–10 min per cluster), the
+`Initialized=True` condition back within a minute, groups/clients
+reconciled by kaniop against the renamed SPNs, then a one-time
+re-login (and passkey re-enrollment) for anyone using one.
+
 ## Cutover procedure (per app)
 
 The gates deploy dormant: no HTTPRoute references them until the app
@@ -189,7 +244,7 @@ OIDC applications. The authentik `proxy-application` components +
 ## Brittle bits
 
 - The backend TLS chain is `kanidm-tls` (leaf, SAN
-  `idm.${DOMAIN}`) signed by the self-signed `kanidm-ca` anchor,
+  `auth.${DOMAIN}`) signed by the self-signed `kanidm-ca` anchor,
   trusted in-cluster via the BackendTLSPolicy `caCertificateRefs`
   and by the CLI task (`KANIDM_CA_PATH`). If either secret ever
   holds a corrupt cert (symptom: TLS clients fail with
@@ -201,10 +256,19 @@ OIDC applications. The authentik `proxy-application` components +
   pod restarts onto the new leaf. Both secrets are regenerable
   state (the CA keypair exists nowhere else), so nothing is lost.
   The `kanidm-admin-passwords` secret is untouched by the rotation.
-- `idm.` in the app-tree middlewares (`Provider.Url`,
-  `assertClaims`) is a literal: the kanidm subdomain is hardcoded in
-  `kanidm/ks.yaml` (`SUBDOMAIN: idm`), not a cluster-level variable.
-  Changing the subdomain requires updating all 9 middlewares.
+- The kanidm subdomain follows the `auth_subdomain` cluster variable
+  (value: `auth`) in `kanidm/ks.yaml` and all 9 gate middlewares
+  (`Provider.Url`, `assertClaims`) — one source of truth, so the
+  gates and the CR cannot drift apart. The variable is frozen as a
+  consequence: the rendered domain is DB-baked (the CR field is
+  CEL-locked), so a terraform flip of `auth_subdomain` would break
+  the Kanidm CR apply. Moving the domain is the offline rename
+  runbook below (which also changes the variable value, breaking
+  the frozen assumption on purpose).
+- The authentik side is the mirror image: every `${auth_subdomain}`
+  reference in the authentik tree and its ~20 consumer apps was
+  swapped to a hard-coded `idm` in the same commit pair; that
+  hard-coding dies with authentik at decommission (Phase 5).
 - Session-key URN key is `secretKey` (camelCase) — the `secret/key`
   component's emitted key; the media shared key is
   `urn:k8s:secret:media-oidc-secret-key:secretKey`.

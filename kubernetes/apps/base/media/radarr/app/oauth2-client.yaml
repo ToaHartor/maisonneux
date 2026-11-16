@@ -66,9 +66,9 @@ spec:
 #
 # Lives in this app's namespace because the client's credentials secret
 # (kaniop-emitted) and this middleware's URN references are bound to the
-# same namespace. `idm` is the kanidm IdP subdomain (hard-coded in the
-# auth-system tree's ks.yaml) - the literal is a cross-tree dependency:
-# if the IdP subdomain changes, these middlewares break silently.
+# same namespace. The IdP subdomain follows the auth_subdomain cluster
+# variable - the same source the Kanidm CR's domain renders from, so
+# the gate and the IdP cannot drift apart.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -85,7 +85,7 @@ spec:
       CookieNamePrefix: TraefikOidcAuthRadarr
       Provider:
         # Per-client issuer URL on the IdP (kanidm quirk: not the base URL).
-        Url: https://idm.${DOMAIN}/oauth2/openid/radarr
+        Url: https://${auth_subdomain}.${DOMAIN}/oauth2/openid/radarr
         ClientId: radarr
         # Emitted by kaniop for the client in this tree.
         ClientSecret: urn:k8s:secret:radarr-kanidm-oauth2-credentials:CLIENT_SECRET
@@ -103,7 +103,7 @@ spec:
           - Name: groups
             AnyOf:
               # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
-              - radarr-users@idm.${DOMAIN}
+              - radarr-users@${auth_subdomain}.${DOMAIN}
       SessionCookie:
         # Apex-domain cookie so the gate covers the app's subdomains.
         Domain: .${DOMAIN}
