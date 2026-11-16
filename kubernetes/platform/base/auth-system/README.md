@@ -200,17 +200,36 @@ while the old CR exists):
 kubectl scale deploy kaniop -n auth-system --replicas=0   # stop the enforcer
 kubectl scale statefulset kanidm-default -n auth-system --replicas=0   # stop the server (PVC untouched — only STS *object* deletion kills it)
 kubectl delete kanidm kanidm -n auth-system
-# the CR sticks on kaniop's finalizer (operator is down) → strip it:
-kubectl patch kanidm kanidm -n auth-system -p '{"finalizers":null}'
+# the CR sticks on kaniop's finalizer (operator is down) → strip it
+# (CRs reject kubectl's default strategic-merge patch; use an
+# explicit merge-patch, where null deletes the key):
+kubectl patch kanidm kanidm -n auth-system --type=merge -p '{"metadata":{"finalizers":null}}'
 
-# one-shot rename pod: pinned server image, the RWO PVC,
-# node affinity to the node hosting the PVC, new domain envs
-# (envs are the ServerConfig overlay kanidmd reads:
-#  KANIDM_DOMAIN=auth.<main_domain>
-#  KANIDM_ORIGIN=https://auth.<main_domain>
-#  KANIDM_DB_PATH=/data/kanidm.db)
-# command: ["/sbin/kanidmd", "domain", "rename"]
-# → wait for Completed, check the log, delete the pod
+# one-shot rename pod (the server image is FROM scratch — no shell,
+# so the migration binary runs as the pod's command). The PVC is the
+# kaniop-named claim kanidm-data-kanidm-default-0; pin the pod to
+# the node the PVC's data lives on (the volume.kubernetes.io/selected-node
+# annotation on the PVC — linstor can migrate it, but no reason to):
+#   apiVersion: v1
+#   kind: Pod
+#   metadata: {name: kanidm-rename, namespace: auth-system}
+#   spec:
+#     restartPolicy: Never
+#     nodeAffinity: {requiredDuringSchedulingIgnoredDuringExecution: {nodeSelectorTerms:
+#       - matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [<selected-node>]}]}}
+#     containers:
+#       - name: rename
+#         image: docker.io/kanidm/server@sha256:d87475bf…   # same digest as the CR
+#         command: ["/sbin/kanidmd", "domain", "rename"]
+#         # envs are the ServerConfig overlay kanidmd reads:
+#         env:
+#           - {name: KANIDM_DOMAIN, value: auth.<main_domain>}
+#           - {name: KANIDM_ORIGIN, value: https://auth.<main_domain>}
+#           - {name: KANIDM_DB_PATH, value: /data/kanidm.db}
+#         volumeMounts: [{name: data, mountPath: /data}]
+#     volumes:
+#       - {name: data, persistentVolumeClaim: {claimName: kanidm-data-kanidm-default-0}}
+# → wait for Completed (seconds at this DB size), check the log, delete the pod
 
 # push the flip commit NOW: Flux creates the CR fresh (CEL only
 # guards updates), kaniop rebuilds the STS on the existing PVC
