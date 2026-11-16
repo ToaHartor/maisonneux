@@ -45,7 +45,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "${auth_subdomain}.${main_domain}"
+                    - "idm.${main_domain}"
                     - "${second_domain}"
             target:
               kind: Deployment

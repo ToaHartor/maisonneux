@@ -11,7 +11,7 @@ data:
         - '''self'''
         - 'blob:'
         - 'https://raw.githubusercontent.com/opencloud-eu/awesome-apps/'
-        - 'https://${auth_subdomain}.${main_domain_websecure}'
+        - 'https://idm.${main_domain_websecure}'
       default-src:
         - '''none'''
       font-src:

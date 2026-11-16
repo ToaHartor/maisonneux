@@ -21,7 +21,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "${auth_subdomain}.${main_domain}"
+                    - "idm.${main_domain}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -100,7 +100,7 @@ spec:
                     key: secretKey
               ASSET_STORE_S3_FORCE_PATH_STYLE: true
               # OIDC auth
-              OAUTH_WELLKNOWN_URL: "https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
+              OAUTH_WELLKNOWN_URL: "https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
               OAUTH_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:

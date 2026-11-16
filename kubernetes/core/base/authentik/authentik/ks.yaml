@@ -28,7 +28,11 @@ spec:
   postBuild:
     substitute:
       APP: authentik
-      SUBDOMAIN: ${auth_subdomain}
+      # Hard-coded (no longer the auth_subdomain cluster variable, which
+      # kanidm now owns): authentik moves to the freed "idm" host when
+      # kanidm takes "auth"; the hard-coding dies with authentik at
+      # decommission.
+      SUBDOMAIN: idm
       DOMAIN: ${main_domain}
       DOMAIN_WEBSECURE: ${main_domain_websecure}
       ## S3 storage
@@ -51,7 +55,6 @@ spec:
       psql_database_namespace: ${psql_database_namespace}
       environment: ${environment}
       minio_url: ${minio_url}
-      auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
       main_domain_websecure: ${main_domain_websecure}
   prune: true

@@ -36,7 +36,6 @@ spec:
       traefik_lb_ip: ${traefik_lb_ip}
       gpu_runtime_class: ${gpu_runtime_class}
       fastdata_storage: ${fastdata_storage}
-      auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
       main_domain_websecure: ${main_domain_websecure}
       second_domain: ${second_domain}

@@ -25,7 +25,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "${auth_subdomain}.${main_domain}"
+                    - "idm.${main_domain}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -71,12 +71,12 @@ spec:
               OC_EXCLUDE_RUN_SERVICES: idp
               # OC_ADD_RUN_SERVICES:
 
-              IDP_DOMAIN: ${auth_subdomain}.${main_domain}
+              IDP_DOMAIN: idm.${main_domain}
               # opencloud-oidc-authentik-application
               # OIDC
-              OC_OIDC_ISSUER: https://${auth_subdomain}.${main_domain_websecure}/application/o/opencloud/
+              OC_OIDC_ISSUER: https://idm.${main_domain_websecure}/application/o/opencloud/
               # WEB_OIDC_CLIENT_ID:  # Filled by fluxcd
-              WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: https://${auth_subdomain}.${main_domain_websecure}/if/user/#/settings;%7B%22page%22%3A%22page-details%22%7D
+              WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: https://idm.${main_domain_websecure}/if/user/#/settings;%7B%22page%22%3A%22page-details%22%7D
 
               PROXY_TLS: false
               PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
@@ -93,8 +93,8 @@ spec:
               IDM_CREATE_DEMO_USERS: "false"
 
               # OIDC
-              # OC_OIDC_ISSUER: # https://idm.${SECRET_DOMAIN}/oauth2/openid/${APP}
-              # WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: "https://idm.${SECRET_DOMAIN}/ui/profile"
+              # OC_OIDC_ISSUER: # https://${auth_subdomain}.${SECRET_DOMAIN}/oauth2/openid/${APP}
+              # WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: "https://${auth_subdomain}.${SECRET_DOMAIN}/ui/profile"
 
               PROXY_ROLE_ASSIGNMENT_DRIVER: "oidc"
               PROXY_ACCESS_TOKEN_VERIFY_METHOD: "none"

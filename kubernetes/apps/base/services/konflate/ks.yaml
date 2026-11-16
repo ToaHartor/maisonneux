@@ -43,7 +43,6 @@ spec:
       main_domain: ${main_domain}
       main_domain_websecure: ${main_domain_websecure}
       second_domain: ${second_domain}
-      auth_subdomain: ${auth_subdomain}
   prune: true
   sourceRef:
     kind: GitRepository

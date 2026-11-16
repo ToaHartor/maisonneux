@@ -34,7 +34,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "${auth_subdomain}.${main_domain}"
+                    - "idm.${main_domain}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -310,8 +310,8 @@ spec:
           # existingSecret: gitea-oauth-secret
           # key:  # Filled by fluxcd
           # secret:   # Filled by fluxcd
-          iconUrl: https://${auth_subdomain}.${main_domain_websecure}/static/dist/assets/icons/icon.png
-          autoDiscoverUrl: "https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
+          iconUrl: https://idm.${main_domain_websecure}/static/dist/assets/icons/icon.png
+          autoDiscoverUrl: "https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
           requiredClaimName: forgejo
           groupClaimName: forgejo
           adminGroup: admin

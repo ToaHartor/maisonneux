@@ -19,7 +19,6 @@ spec:
     substitute:
       APP: grafana
       # inherited variables
-      auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
       main_domain_websecure: ${main_domain_websecure}
 

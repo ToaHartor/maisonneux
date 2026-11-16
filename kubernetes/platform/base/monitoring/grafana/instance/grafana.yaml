@@ -26,7 +26,7 @@ spec:
     auth:
       disable_login_form: "true"
       oauth_auto_login: "false"
-      signout_redirect_url: "https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/end-session/"
+      signout_redirect_url: "https://idm.${main_domain_websecure}/application/o/${APP}/end-session/"
 
     auth.generic_oauth:
       enabled: "true"
@@ -37,9 +37,9 @@ spec:
       # client_id: $__file{/etc/secrets/auth_generic_oauth/clientID}
       # client_secret: $__file{/etc/secrets/auth_generic_oauth/clientSecret}
       scopes: openid profile email
-      auth_url: "https://${auth_subdomain}.${main_domain_websecure}/application/o/authorize/"
-      token_url: "https://${auth_subdomain}.${main_domain_websecure}/application/o/token/"
-      api_url: "https://${auth_subdomain}.${main_domain_websecure}/application/o/userinfo/"
+      auth_url: "https://idm.${main_domain_websecure}/application/o/authorize/"
+      token_url: "https://idm.${main_domain_websecure}/application/o/token/"
+      api_url: "https://idm.${main_domain_websecure}/application/o/userinfo/"
       tls_skip_verify_insecure: "true"
       # Depends on groups assigned to users in Authentik
       role_attribute_path: "contains(groups[*], 'authentik Admins') && 'Admin' || contains(groups[*], 'Grafana Editors') && 'Editor' || 'Viewer'"

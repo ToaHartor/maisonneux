@@ -443,7 +443,7 @@ spec:
       AUTH_TYPE: "oidc"
       # Specification no longer works post 4.4.0 ....
       # TODO : removal is planned in 4.5.x...
-      OPENID_CONFIG_URL: https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration
+      OPENID_CONFIG_URL: https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration
       REQUIRE_EMAIL_VERIFICATION: "false"
       # TRACK_EXTERNAL_IDP_EXPIRY:
       OIDC_SCOPE_OVERRIDE: "openid,profile,email,email_verified,offline_access"

@@ -41,7 +41,6 @@ spec:
       GATEWAY_SVC_NAME: wakapi
       GATEWAY_SVC_PORT: "3000"
       # inherited variables
-      auth_subdomain: ${auth_subdomain}
       main_domain_websecure: ${main_domain_websecure}
       psql_cluster_name: ${psql_cluster_name}
       psql_database_namespace: ${psql_database_namespace}

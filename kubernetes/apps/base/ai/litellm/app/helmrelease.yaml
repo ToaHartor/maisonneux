@@ -103,10 +103,10 @@ spec:
       # OIDC
       GENERIC_SCOPE: "openid profile email litellm_role"
       GENERIC_USER_ROLE_ATTRIBUTE: "litellm_role"
-      GENERIC_AUTHORIZATION_ENDPOINT: "https://${auth_subdomain}.${main_domain_websecure}/application/o/authorize/"
-      GENERIC_TOKEN_ENDPOINT: "https://${auth_subdomain}.${main_domain_websecure}/application/o/token/"
-      GENERIC_USERINFO_ENDPOINT: "https://${auth_subdomain}.${main_domain_websecure}/application/o/userinfo/"
-      PROXY_LOGOUT_URL: https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/end-session/
+      GENERIC_AUTHORIZATION_ENDPOINT: "https://idm.${main_domain_websecure}/application/o/authorize/"
+      GENERIC_TOKEN_ENDPOINT: "https://idm.${main_domain_websecure}/application/o/token/"
+      GENERIC_USERINFO_ENDPOINT: "https://idm.${main_domain_websecure}/application/o/userinfo/"
+      PROXY_LOGOUT_URL: https://idm.${main_domain_websecure}/application/o/${APP}/end-session/
       AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
     # vars needing valueFrom secret
     extraEnvVars:

@@ -82,13 +82,13 @@ spec:
     - name: GENERIC_USER_ROLE_ATTRIBUTE
       value: "litellm_role"
     - name: GENERIC_AUTHORIZATION_ENDPOINT
-      value: "https://${auth_subdomain}.${main_domain_websecure}/application/o/authorize/"
+      value: "https://idm.${main_domain_websecure}/application/o/authorize/"
     - name: GENERIC_TOKEN_ENDPOINT
-      value: "https://${auth_subdomain}.${main_domain_websecure}/application/o/token/"
+      value: "https://idm.${main_domain_websecure}/application/o/token/"
     - name: GENERIC_USERINFO_ENDPOINT
-      value: "https://${auth_subdomain}.${main_domain_websecure}/application/o/userinfo/"
+      value: "https://idm.${main_domain_websecure}/application/o/userinfo/"
     - name: PROXY_LOGOUT_URL
-      value: https://${auth_subdomain}.${main_domain_websecure}/application/o/${APP}/end-session/
+      value: https://idm.${main_domain_websecure}/application/o/${APP}/end-session/
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: "true"
     - name: GENERIC_CLIENT_ID

@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/refs/heads/main/helmrelease-helm-v2.json
-# Required variables : APP, GROUP, SUBDOMAIN, DESCRIPTION, auth_subdomain, main_domain_websecure
+# Required variables : APP, GROUP, SUBDOMAIN, DESCRIPTION, main_domain_websecure
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -31,7 +31,7 @@ spec:
     # From helm/common/authentik-application/values.yaml (vendored; provenance in its README)
     blueprint:
       authentik:
-        domain: "https://${auth_subdomain}.${main_domain_websecure}"
+        domain: "https://idm.${main_domain_websecure}"
       provider:
         enabled: true
         name: "${APP}"

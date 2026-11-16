@@ -32,7 +32,7 @@ spec:
     # From helm/common/authentik-application/values.yaml (vendored; provenance in its README)
     blueprint:
       authentik:
-        domain: "https://${auth_subdomain}.${main_domain_websecure}"
+        domain: "https://idm.${main_domain_websecure}"
       provider:
         enabled: true
         name: "Opencloud"
@@ -125,7 +125,7 @@ spec:
     # From helm/common/authentik-application/values.yaml (vendored; provenance in its README)
     blueprint:
       authentik:
-        domain: "https://${auth_subdomain}.${main_domain_websecure}"
+        domain: "https://idm.${main_domain_websecure}"
       provider:
         enabled: true
         name: "Opencloud Desktop"
