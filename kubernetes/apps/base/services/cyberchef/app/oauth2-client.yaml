@@ -108,6 +108,12 @@ spec:
         HttpOnly: true
         SameSite: lax
         MaxAge: 43200 # 12h
+      # Replace the built-in 403 page (which hard-codes a "Powered by
+      # traefik-oidc-auth" vendor footer) with the cluster's footer-free
+      # page, mounted into the traefik pods by the traefik HelmRelease.
+      ErrorPages:
+        Unauthorized:
+          FilePath: /etc/traefik/oidc-error-pages/403.html
 ---
 # Cyberchef-only forward-auth chain (own client + access group, see
 # oauth2-client.yaml). The cors base middleware comes from the

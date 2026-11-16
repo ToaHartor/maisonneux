@@ -212,3 +212,11 @@ OIDC applications. The authentik `proxy-application` components +
   alongside crowdsec-bouncer): a plugin load failure takes the whole
   traefik-admin deployment down, so version bumps must not
   auto-merge.
+- The gates serve a footer-free 403 page: the plugin's built-in error
+  page hard-codes a "Powered by traefik-oidc-auth" vendor link, so
+  each gate's `ErrorPages.Unauthorized.FilePath` points at
+  `403.html` from the `traefik-oidc-error-pages` ConfigMap
+  (`ingress/traefik` tree, mounted into the traefik pods by the
+  HelmRelease `volumes` block). If the file goes missing from the
+  pod, the plugin silently falls back to the built-in page with the
+  footer — a missing mount is cosmetic, not a failure.

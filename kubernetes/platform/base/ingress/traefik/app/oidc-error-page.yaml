@@ -1,0 +1,76 @@
+---
+# Custom 403 page for the traefik-oidc-auth gates. The plugin's built-in
+# error page hard-codes a "Powered by traefik-oidc-auth" footer link to the
+# vendor's site; this footer-free replacement is mounted into the traefik
+# pods (see the volumes block in helmrelease.yaml, type: configMap) and
+# referenced from each gate's ErrorPages.Unauthorized.FilePath
+# (the apps' oauth2-client.yaml files). If the file is ever missing from
+# the pod, the plugin falls back to the built-in page with the footer.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traefik-oidc-error-pages
+data:
+  403.html: |
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>403 Forbidden</title>
+      <style>
+        body {
+          width: 100vw;
+          height: 100vh;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif
+        }
+        h1 {
+          all: unset;
+          text-align: center;
+          font-size: 3em;
+          font-weight: bold;
+          margin-bottom: 0.5em;
+        }
+        h2 {
+          all: unset;
+          text-align: center;
+          white-space: break-spaces;
+        }
+        .container {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+        }
+        .error-code {
+          color: orange;
+          font-size: 1.5em;
+        }
+        .button-container {
+          margin-top: 3em;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 2em;
+        }
+        .button-secondary {
+          all: unset;
+          color: orange;
+          cursor: pointer;
+        }
+      </style>
+    </head>
+
+    <body>
+      <div class="container">
+        <span class="error-code">403</span>
+        <h1>Forbidden</h1>
+        <h2>Your account does not have access to this application.</h2>
+
+        <div class="button-container">
+          <a href="/logout" class="button-secondary">Logout</a>
+        </div>
+      </div>
+    </body>
+    </html>

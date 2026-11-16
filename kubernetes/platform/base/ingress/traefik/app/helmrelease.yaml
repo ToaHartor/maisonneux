@@ -86,6 +86,12 @@ spec:
       - name: crowdsec-lapi-key
         mountPath: /etc/secrets/crowdsec-lapi-key
         type: secret
+      # Footer-free 403 page for the traefik-oidc-auth gates (the built-in
+      # page hard-codes a vendor footer link); referenced from each gate's
+      # ErrorPages config in the apps' oauth2-client.yaml files.
+      - name: traefik-oidc-error-pages
+        mountPath: /etc/traefik/oidc-error-pages
+        type: configMap
 
     experimental:
       plugins:
