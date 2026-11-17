@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the immich-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik immich-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -34,26 +39,29 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
               name: immich
               annotationSelector: homelab/use-local-dns=true
   valuesFrom:
+    # Kaniop's per-client credentials secret (uppercase keys, unlike
+    # the authentik-era secret's camelCase ones).
     - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: clientID
-      targetPath: authentikOidc.clientId
+      name: ${APP}-kanidm-oauth2-credentials
+      valuesKey: CLIENT_ID
+      targetPath: kanidmOidc.clientId
     - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: clientSecret
-      targetPath: authentikOidc.clientSecret
-    - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: issuerURL
-      targetPath: authentikOidc.issuerUrl
+      name: ${APP}-kanidm-oauth2-credentials
+      valuesKey: CLIENT_SECRET
+      targetPath: kanidmOidc.clientSecret
   values:
+    # The per-client discovery URL (kaniop quirk: discovery is
+    # per-client, not the base URL - the immich server fetches this
+    # verbatim, no suffix is appended).
+    kanidmOidc:
+      issuerUrl: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/.well-known/openid-configuration/oauth2/openid/${APP}
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -399,11 +407,13 @@ spec:
               enabled: true
               autoLaunch: false # true
               autoRegister: true
-              buttonText: "Login with Authentik"
-              clientId: {{ .Values.authentikOidc.clientId }}
-              clientSecret: {{ .Values.authentikOidc.clientSecret }}
-              issuerUrl: {{ .Values.authentikOidc.issuerUrl }}.well-known/openid-configuration
-              mobileRedirectUri: "{{ .Values.authentikOidc.mobileRedirectUri }}"
+              buttonText: "Login with Kanidm"
+              clientId: {{ .Values.kanidmOidc.clientId }}
+              clientSecret: {{ .Values.kanidmOidc.clientSecret }}
+              # Full per-client discovery URL (see the kanidmOidc value
+              # above - no suffix is appended anymore).
+              issuerUrl: {{ .Values.kanidmOidc.issuerUrl }}
+              mobileRedirectUri: "{{ .Values.kanidmOidc.mobileRedirectUri }}"
               signingAlgorithm: RS256
               profileSigningAlgorithm: none
               storageLabelClaim: preferred_username

@@ -49,6 +49,10 @@ jobs:
       # We point to a fake Kustomization that renders fake secrets/configmaps and creates another Kustomization that points at the production stack
       FLATE_PATH: ./kubernetes/clusters/test # Used in all flate commands instead of --path <path>
       FLATE_OUTPUT: gitea
+      # Reference-only placeholders for the in-cluster kaniop credentials
+      # secrets, so HelmReleases that valuesFrom them (e.g. immich) still
+      # render in the offline full-tree gate.
+      FLATE_SUPPLY: ./kubernetes/clusters/test/supply/kaniop-credentials.yaml
     # strategy:
     #   matrix:
     #     resource:
