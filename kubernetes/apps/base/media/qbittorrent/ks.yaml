@@ -29,7 +29,7 @@ spec:
   components:
     # relative to spec.path
     - ../../../../../common/components/proxy-application
-    - ../../../../../common/components/httproute/proxyauth
+    - ../../../../../common/components/httproute/oidcauth
   path: "./kubernetes/apps/base/media/qbittorrent/app"
   postBuild:
     substitute:
@@ -41,6 +41,8 @@ spec:
       DESCRIPTION: Torrent manager
       GATEWAY_SVC_NAME: qbittorrent
       GATEWAY_SVC_PORT: "8080"
+      # kanidm OIDC gate chain (one middleware chain per OAuth2 client)
+      OIDC_CHAIN: chain-oidc-qbittorrent
       # inherited variables
       fastdata_storage: ${fastdata_storage}
       nfs_server: ${nfs_server}

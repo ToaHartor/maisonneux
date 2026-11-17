@@ -29,7 +29,7 @@ spec:
   components:
     # relative to spec.path
     - ../../../../../common/components/proxy-application
-    - ../../../../../common/components/httproute/proxyauth
+    - ../../../../../common/components/httproute/oidcauth
   path: "./kubernetes/apps/base/media/jdownloader2/app"
   postBuild:
     substitute:
@@ -41,6 +41,8 @@ spec:
       DESCRIPTION: DDL manager
       GATEWAY_SVC_NAME: jdownloader2
       GATEWAY_SVC_PORT: "5800"
+      # kanidm OIDC gate chain (one middleware chain per OAuth2 client)
+      OIDC_CHAIN: chain-oidc-jdownloader2
       # inherited variables
       nfs_server: ${nfs_server}
       nfs_path_download: ${nfs_path_download}
