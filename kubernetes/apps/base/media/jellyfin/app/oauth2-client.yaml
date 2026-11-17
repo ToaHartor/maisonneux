@@ -3,10 +3,12 @@
 #
 # jellyfin's SSO is the jellyfin-sso plugin (runtime, persisted in the
 # config PVC - NOT in gitops): the plugin's "Kanidm" provider points
-# at this client's per-client discovery URL (kaniop quirk: the issuer
-# is per-client, not the base URL) and its callback is
-# /sso/OID/redirect/Kanidm (provider name = the URL tail). The doc in
-# docs/media-setup.md carries the runtime provider setup.
+# at this client's per-client ISSUER (kaniop quirk: the issuer URL is
+# per-client, not the base URL - the plugin appends
+# /.well-known/openid-configuration itself, which kanidm serves at
+# that alias path) and its callback is /sso/OID/redirect/Kanidm
+# (provider name = the URL tail). The doc in docs/media-setup.md
+# carries the runtime provider setup.
 #
 # Open access, like the authentik era: no scopeMap, so any kanidm
 # person can sign in (the trusted homelab person universe is the

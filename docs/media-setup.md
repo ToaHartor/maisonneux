@@ -50,12 +50,12 @@ Retrieve the oidc secret :
 
 - OIDC id : `kubectl get secret/jellyfin-kanidm-oauth2-credentials -n media --output=jsonpath='{.data.CLIENT_ID}' | base64 -d`
 - OIDC secret : `kubectl get secret/jellyfin-kanidm-oauth2-credentials -n media --output=jsonpath='{.data.CLIENT_SECRET}' | base64 -d`
-- OID endpoint : `https://` + kanidm domain + `/.well-known/openid-configuration/oauth2/openid/jellyfin`, where the kanidm domain comes from `kubectl get kanidm kanidm -n auth-system --output=jsonpath='{.spec.domain}'` (kanidm's discovery URL is per-client, unlike authentik's per-application one).
+- OID endpoint : `https://` + kanidm domain + `/oauth2/openid/jellyfin`, where the kanidm domain comes from `kubectl get kanidm kanidm -n auth-system --output=jsonpath='{.spec.domain}'`. This is the per-client **issuer** (kanidm's issuers are per-client, unlike authentik's per-application ones) : the plugin's OID endpoint field is an issuer, it appends `/.well-known/openid-configuration` itself, and kanidm serves that discovery document at exactly `<issuer>/.well-known/openid-configuration`.
 
 With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
 
 - Name of the OID Provider : `Kanidm`
-- OID endpoint : per-client discovery URL from above
+- OID endpoint : per-client issuer URL from above
 - Client ID and secret : OIDC id and secret
 - Provider access : Enabled
 - Enable Authorization by Plugin
