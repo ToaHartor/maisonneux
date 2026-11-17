@@ -8,6 +8,13 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: jellyfin
+  dependsOn:
+    # The kanidm OIDC client (oauth2-client.yaml) is a kaniop-managed
+    # CR: the operator emits the jellyfin-kanidm-oauth2-credentials
+    # secret the jellyfin-sso plugin consumes. Ks CRs live in their
+    # own targetNamespace, so the dependency names it explicitly.
+    - name: kaniop
+      namespace: auth-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease

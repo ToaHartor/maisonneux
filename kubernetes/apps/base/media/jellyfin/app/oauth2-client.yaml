@@ -1,0 +1,38 @@
+---
+# The OAuth2 client for jellyfin's own SSO login (kanidm IdP).
+#
+# jellyfin's SSO is the jellyfin-sso plugin (runtime, persisted in the
+# config PVC - NOT in gitops): the plugin's "Kanidm" provider points
+# at this client's per-client discovery URL (kaniop quirk: the issuer
+# is per-client, not the base URL) and its callback is
+# /sso/OID/redirect/Kanidm (provider name = the URL tail).
+#
+# Open access, like the authentik era: no scopeMap, so any kanidm
+# person can sign in (the trusted homelab person universe is the
+# access boundary).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the jellyfin-kanidm-oauth2-credentials
+# secret in THIS namespace (media) - copy them into the plugin's
+# provider config once it exists.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: jellyfin
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Jellyfin
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # Callback for the plugin's provider named "Kanidm". The
+  # authentik-era callback (ks.yaml REDIRECT_URL, tail "Authentik")
+  # stays registered with the dormant jellyfin-oidc application until
+  # Phase 5.
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/sso/OID/redirect/Kanidm
