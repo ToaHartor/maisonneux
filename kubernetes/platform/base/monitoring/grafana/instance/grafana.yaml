@@ -29,6 +29,13 @@ spec:
       # kanidm's global logout (terminates the IdP session; the per-app
       # end-session URLs authentik offered don't exist there).
       signout_redirect_url: "https://${auth_subdomain}.${DOMAIN}/logout"
+      # IdP migration (authentik -> kanidm): grafana 11+ keys SSO logins
+      # on the IdP's sub claim by default, so existing rows created under
+      # authentik (a different sub) fail user sync with 'user not found'
+      # (grafana/grafana#111139). Enabling email lookup makes grafana
+      # attach the kanidm identity to the existing row by email. Safe
+      # here: the IdP user universe is the trusted homelab population.
+      oauth_allow_insecure_email_lookup: "true"
 
     auth.generic_oauth:
       enabled: "true"
