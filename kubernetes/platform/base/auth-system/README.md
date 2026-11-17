@@ -101,8 +101,8 @@ straight to the in-cluster kanidm — no kubectl needed:
 # non-interactively via the KANIDM_PASSWORD flag (idm_admin password
 # from the kanidm-admin-passwords secret), so expired sessions never
 # surface; 'kanidm login' stays as the manual fallback
-mise kanidm                     # current kubectl context
-mise kanidm staging             # switch context first
+mise run kanidm                         # current kubectl context
+mise run kanidm staging                 # switch context first
 ```
 
 The task wraps the tools image (tag must match the server tag —

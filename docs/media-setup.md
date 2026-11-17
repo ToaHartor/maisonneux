@@ -21,6 +21,27 @@ Jellyfin needs to be set up with the wizard. We create an admin user and passwor
 
 Keep in mind that we can add additional users including admins using the OIDC provider.
 
+For a specific OIDC provider, the login button must be added.
+
+In Dashboard -> Branding, add the login disclaimer and the css code :
+
+```html
+<form action="https://subdomain.domain/sso/OID/start/ProviderName">
+  <button class="raised block emby-button button-submit">Sign in with SSO</button>
+</form>
+```
+
+```css
+a.raised.emby-button {
+  padding: 0.9em 1em;
+  color: inherit !important;
+}
+
+.disclaimerContainer {
+  display: block;
+}
+```
+
 ### OIDC setup (Kanidm)
 
 The authentik provider above is superseded by the Kanidm one below (it is kept around as a rollback switch - disable it, don't delete it). The Kanidm OAuth2 client and its role groups live in the jellyfin app tree (`kubernetes/apps/base/media/jellyfin/app/oauth2-client.yaml`); kaniop emits the credentials into `jellyfin-kanidm-oauth2-credentials` in the `media` namespace.
@@ -36,10 +57,13 @@ With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
 - Name of the OID Provider : `Kanidm`
 - OID endpoint : per-client discovery URL from above
 - Client ID and secret : OIDC id and secret
+- Provider access : Enabled
+- Enable Authorization by Plugin
 - Roles :
 
 ```text
 jellyfin-users@<kanidm domain>
+jellyfin-admins@<kanidm domain>
 ```
 
 - Admin Roles :
@@ -58,7 +82,7 @@ Do the folder mapping for each listed role and allow access in accordance to the
 groups
 ```
 
-- Request Additional Scopes
+- OIDC Scopes: (Request Additional Scopes)
 
 ```text
 groups
@@ -66,7 +90,7 @@ groups
 
 - Scheme override : `https`
 
-Grant the roles from the CLI (`mise kanidm`) - the groups are declared in GitOps but their membership is CLI-managed :
+Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed :
 
 ```sh
 kanidm group add-members jellyfin-users <name> # basic role
@@ -92,6 +116,8 @@ With the data from the secret, follow the setup with Authentik on Jellyfin's sid
 - Name of the OID Provider : `Authentik`
 - OID endpoint : issuer URL
 - Client ID and secret : OIDC id and secret
+- Provider access : Enabled
+- Enable Authorization by Plugin
 - Roles :
 
 ```text
@@ -115,7 +141,7 @@ Do the folder mapping for each listed role and allow access in accordance to the
 groups
 ```
 
-- Request Additional Scopes
+- OIDC Scopes: (Request Additional Scopes)
 
 ```text
 groups
