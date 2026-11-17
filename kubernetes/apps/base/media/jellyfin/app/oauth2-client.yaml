@@ -10,12 +10,15 @@
 # (provider name = the URL tail). The doc in docs/media-setup.md
 # carries the runtime provider setup.
 #
-# Open access, like the authentik era: no scopeMap, so any kanidm
-# person can sign in (the trusted homelab person universe is the
-# access boundary). The two role groups below (jellyfin-users /
-# jellyfin-admins, co-located in this file) feed the plugin's role /
-# admin-role mapping via the `groups` claim (SPN values) - access
-# gating stays open, roles are the only thing they grant.
+# Access is gated at the IdP by the scopeMap below: kanidm intersects
+# the requested scopes with the scope maps of the groups the identity
+# is (transitively) a member of, and denies the authorize request when
+# they don't cover them - with NO scopeMap at all, available scopes
+# are empty and every request is denied (verified in 1.11.2,
+# process_requested_scopes_for_identity). So the base-access group
+# jellyfin-users (co-located in this file, jellyfin-admins nested
+# into it) is the login gate; the two groups also feed the plugin's
+# role / admin-role mapping via the `groups` claim (SPN values).
 #
 # This client belongs to this app's tree on purpose: kaniop emits the
 # CLIENT_ID/CLIENT_SECRET into the jellyfin-kanidm-oauth2-credentials
@@ -42,14 +45,30 @@ spec:
   # Phase 5.
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/sso/OID/redirect/Kanidm
+  # Login gate at the IdP: only members of jellyfin-users (directly,
+  # or transitively via the nested jellyfin-admins) can complete the
+  # login - anyone else gets an Access Denied at the authorize step.
+  # openid must be listed or the entire flow is denied for everyone.
+  scopeMap:
+    - group: jellyfin-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
 ---
-# Basic-role grant group for the jellyfin-sso plugin's role mapping
-# (the plugin's Roles setting matches the SPN
-# jellyfin-users@<kanidm domain> inside the `groups` claim; the claim
-# carries uuid + SPN pairs per group, so the SPN is the matchable
-# value). Membership is intentionally NOT kaniop-managed (no
-# `members` here): day-to-day staffing happens out-of-band with the
-# kanidm CLI (kanidm group add-members jellyfin-users <user>).
+# Base-access group for the jellyfin login (the scopeMap in the
+# client above admits only its members, transitively). Nested into it
+# is jellyfin-admins: membership in the admin role group therefore
+# also opens the login, and the plugin's Admin Roles mapping (the
+# jellyfin-admins SPN in the `groups` claim) elevates them.
+#
+# `members` is managed by kaniop (exact-list enforcement), so it lists
+# the role group and never humans: day-to-day grants happen out-of-band
+# with the kanidm CLI - basic access: kanidm group add-members
+# jellyfin-users <user>, admin: kanidm group add-members
+# jellyfin-admins <user> - a CLI add of a human HERE would be wiped by
+# the reconciler within a minute.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmGroup
 metadata:
@@ -59,7 +78,9 @@ spec:
     # Cross-namespace: the Kanidm instance lives in auth-system.
     name: kanidm
     namespace: auth-system
-  description: "Jellyfin basic-role grant group (CLI-managed membership)"
+  description: "Jellyfin base-access group (grants via the nested admin group)"
+  members:
+    - jellyfin-admins
 ---
 # Admin-role group for the jellyfin-sso plugin's admin-role mapping
 # (the Admin Roles setting matches the SPN
