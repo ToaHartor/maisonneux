@@ -9,6 +9,14 @@ spec:
     labels:
       app.kubernetes.io/name: grafana
   dependsOn:
+    # The kanidm resources (oauth2-client.yaml: client + role groups)
+    # are kaniop-managed CRs: the CRDs are installed with the kaniop
+    # operator and it emits the grafana-kanidm-oauth2-credentials
+    # secret that grafana's GF_AUTH_GENERIC_OAUTH_* envs consume. Ks
+    # CRs live in their own targetNamespace, so the dependency names
+    # it explicitly.
+    - name: kaniop
+      namespace: auth-system
     - name: victoria-metrics-operator
     # - name: grafana-oidc
     - name: psql-cluster
@@ -55,6 +63,7 @@ spec:
       GATEWAY_SVC_NAME: grafana-service
       GATEWAY_SVC_PORT: "3000"
       # inherited variables
+      auth_subdomain: ${auth_subdomain}
       psql_cluster_name: ${psql_cluster_name}
       psql_database_namespace: ${psql_database_namespace}
       main_domain: ${main_domain}

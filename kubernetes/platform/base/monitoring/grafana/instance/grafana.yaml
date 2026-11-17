@@ -26,23 +26,35 @@ spec:
     auth:
       disable_login_form: "true"
       oauth_auto_login: "false"
-      signout_redirect_url: "https://idm.${main_domain_websecure}/application/o/${APP}/end-session/"
+      # kanidm's global logout (terminates the IdP session; the per-app
+      # end-session URLs authentik offered don't exist there).
+      signout_redirect_url: "https://${auth_subdomain}.${DOMAIN}/logout"
 
     auth.generic_oauth:
       enabled: "true"
-      name: Authentik
+      name: Kanidm
       use_pkce: "true"
       allow_sign_up: "true"
       use_refresh_token: "true"
-      # client_id: $__file{/etc/secrets/auth_generic_oauth/clientID}
-      # client_secret: $__file{/etc/secrets/auth_generic_oauth/clientSecret}
-      scopes: openid profile email
-      auth_url: "https://idm.${main_domain_websecure}/application/o/authorize/"
-      token_url: "https://idm.${main_domain_websecure}/application/o/token/"
-      api_url: "https://idm.${main_domain_websecure}/application/o/userinfo/"
+      # client_id / client_secret are injected as the
+      # GF_AUTH_GENERIC_OAUTH_* envs from the kaniop-emitted
+      # grafana-kanidm-oauth2-credentials secret (oauth2-client.yaml).
+      scopes: openid profile email groups
+      # kanidm endpoints: authorize and token are shared paths, userinfo
+      # and the issuer are per-client (client name = the KanidmOAuth2Client
+      # in oauth2-client.yaml).
+      auth_url: "https://${auth_subdomain}.${DOMAIN}/ui/oauth2"
+      token_url: "https://${auth_subdomain}.${DOMAIN}/oauth2/token"
+      api_url: "https://${auth_subdomain}.${DOMAIN}/oauth2/openid/grafana/userinfo"
       tls_skip_verify_insecure: "true"
-      # Depends on groups assigned to users in Authentik
-      role_attribute_path: "contains(groups[*], 'authentik Admins') && 'Admin' || contains(groups[*], 'Grafana Editors') && 'Editor' || 'Viewer'"
+      # Depends on groups assigned to users in Kanidm (the `groups` claim
+      # carries group SPNs: <group>@<kanidm domain>). Role grants are the
+      # CLI-managed groups in oauth2-client.yaml: grafana-admins -> Admin,
+      # grafana-editors -> Editor, and grafana-viewers is the default-role
+      # grant group (membership opens the login via the grafana-users
+      # base group; the role falls through to the Viewer default below,
+      # as does any base-group membership without a role group).
+      role_attribute_path: "contains(groups[*], 'grafana-admins@${auth_subdomain}.${DOMAIN}') && 'Admin' || contains(groups[*], 'grafana-editors@${auth_subdomain}.${DOMAIN}') && 'Editor' || 'Viewer'"
 
     auth.basic:
       enabled: "false"
@@ -90,7 +102,7 @@ spec:
   deployment:
     metadata:
       annotations:
-        secret.reloader.stakater.com/reload: "${APP}-oidc-authentik-application,${PSQL_DB_USER}-db-creds" # ${SECRET_CREDS_NAME},
+        secret.reloader.stakater.com/reload: "${APP}-kanidm-oauth2-credentials,${PSQL_DB_USER}-db-creds" # ${SECRET_CREDS_NAME},
     spec:
       strategy:
         type: RollingUpdate
@@ -116,13 +128,13 @@ spec:
                 - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
                   valueFrom:
                     secretKeyRef:
-                      name: ${APP}-oidc-authentik-application
-                      key: clientID
+                      name: ${APP}-kanidm-oauth2-credentials
+                      key: CLIENT_ID
                 - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
                   valueFrom:
                     secretKeyRef:
-                      name: ${APP}-oidc-authentik-application
-                      key: clientSecret
+                      name: ${APP}-kanidm-oauth2-credentials
+                      key: CLIENT_SECRET
                 - name: GF_DATABASE_URL
                   valueFrom:
                     secretKeyRef:

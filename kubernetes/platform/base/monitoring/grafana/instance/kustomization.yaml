@@ -15,4 +15,5 @@ resources:
   # - dashboards.yaml
   - datasources.yaml
   - grafana.yaml
+  - oauth2-client.yaml
   - serviceaccount.yaml
