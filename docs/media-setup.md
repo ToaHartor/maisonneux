@@ -21,7 +21,63 @@ Jellyfin needs to be set up with the wizard. We create an admin user and passwor
 
 Keep in mind that we can add additional users including admins using the OIDC provider.
 
-### OIDC setup
+### OIDC setup (Kanidm)
+
+The authentik provider above is superseded by the Kanidm one below (it is kept around as a rollback switch - disable it, don't delete it). The Kanidm OAuth2 client and its role groups live in the jellyfin app tree (`kubernetes/apps/base/media/jellyfin/app/oauth2-client.yaml`); kaniop emits the credentials into `jellyfin-kanidm-oauth2-credentials` in the `media` namespace.
+
+Retrieve the oidc secret :
+
+- OIDC id : `kubectl get secret/jellyfin-kanidm-oauth2-credentials -n media --output=jsonpath='{.data.CLIENT_ID}' | base64 -d`
+- OIDC secret : `kubectl get secret/jellyfin-kanidm-oauth2-credentials -n media --output=jsonpath='{.data.CLIENT_SECRET}' | base64 -d`
+- OID endpoint : `https://` + kanidm domain + `/.well-known/openid-configuration/oauth2/openid/jellyfin`, where the kanidm domain comes from `kubectl get kanidm kanidm -n auth-system --output=jsonpath='{.spec.domain}'` (kanidm's discovery URL is per-client, unlike authentik's per-application one).
+
+With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
+
+- Name of the OID Provider : `Kanidm`
+- OID endpoint : per-client discovery URL from above
+- Client ID and secret : OIDC id and secret
+- Roles :
+
+```text
+jellyfin-users@<kanidm domain>
+```
+
+- Admin Roles :
+
+```text
+jellyfin-admins@<kanidm domain>
+```
+
+- Enable role-based folder access
+
+Do the folder mapping for each listed role and allow access in accordance to the groups. The role values are the kanidm group SPNs : the `groups` claim carries one uuid + one SPN per group, so the SPN is the matchable value (an authentik-era mapping on bare group names does not carry over).
+
+- Role Claim
+
+```text
+groups
+```
+
+- Request Additional Scopes
+
+```text
+groups
+```
+
+- Scheme override : `https`
+
+Grant the roles from the CLI (`mise kanidm`) - the groups are declared in GitOps but their membership is CLI-managed :
+
+```sh
+kanidm group add-members jellyfin-users <name> # basic role
+kanidm group add-members jellyfin-admins <name> # admin role
+```
+
+Existing accounts : kanidm issues a new `sub` per person, so the plugin cannot reuse the authentik-era SSO link on the first Kanidm login. Non-admins re-attach automatically by username match (kanidm's `preferred_username`); admin accounts are never auto-linked and must be linked manually from the user's settings, or they land on a fresh account. Watch state (playback progress, favorites) lives on the account - link before relying on it.
+
+Finally, disable the `Authentik` provider (do not delete it : re-enabling it is the rollback).
+
+### OIDC setup (legacy - authentik)
 
 Retrieve the oidc secret : `kubectl get secret/jellyfin-oidc-authentik-application -n jellyfin -o yaml`.
 
