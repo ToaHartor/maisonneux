@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the outline-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik outline-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -34,7 +39,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -92,22 +97,23 @@ spec:
                   name: ${SECRET2_KEY_NAME}
                   key: secretKey
 
-              # OIDC
+              # OIDC (kanidm IdP - kaniop per-client credentials secret,
+              # uppercase keys; authorize/token are domain-level, userinfo
+              # is per-client)
               OIDC_CLIENT_ID:
                 secretKeyRef:
-                  # {oidc-release-name}-{chart-name}
-                  name: ${APP}-oidc-authentik-application
-                  key: clientID
+                  name: ${APP}-kanidm-oauth2-credentials
+                  key: CLIENT_ID
               OIDC_CLIENT_SECRET:
                 secretKeyRef:
-                  name: ${APP}-oidc-authentik-application
-                  key: clientSecret
-              OIDC_AUTH_URI: https://idm.${main_domain_websecure}/application/o/authorize/
-              OIDC_TOKEN_URI: https://idm.${main_domain_websecure}/application/o/token/
-              OIDC_USERINFO_URI: https://idm.${main_domain_websecure}/application/o/userinfo/
-              OIDC_LOGOUT_URI: https://idm.${main_domain_websecure}/application/o/${APP}/end-session/
+                  name: ${APP}-kanidm-oauth2-credentials
+                  key: CLIENT_SECRET
+              OIDC_AUTH_URI: https://${auth_subdomain}.${main_domain_websecure}/ui/oauth2
+              OIDC_TOKEN_URI: https://${auth_subdomain}.${main_domain_websecure}/oauth2/token
+              OIDC_USERINFO_URI: https://${auth_subdomain}.${main_domain_websecure}/oauth2/openid/${APP}/userinfo
+              OIDC_LOGOUT_URI: https://${auth_subdomain}.${main_domain_websecure}/logout
               OIDC_USERNAME_CLAIM: preferred_username
-              OIDC_DISPLAY_NAME: Authentik
+              OIDC_DISPLAY_NAME: Kanidm
               OIDC_SCOPES: openid profile email
 
               # S3

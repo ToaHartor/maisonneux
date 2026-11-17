@@ -1,0 +1,63 @@
+---
+# The OAuth2 client for outline's own OIDC login (kanidm IdP).
+#
+# Outline is a native-OIDC app: the server runs its own openid-connect
+# login (the OIDC_* envs in the HelmRelease), pointed at this client.
+# Kanidm endpoint layout (verified in 1.11.2): authorize and token are
+# domain-level shared paths, while userinfo is per-client - so the
+# envs below use ${auth_subdomain}.${main_domain_websecure} with
+# /ui/oauth2, /oauth2/token and /oauth2/openid/outline/userinfo. No
+# traefik gate: access is enforced at the IdP by the scopeMap below
+# (the outline-users base group, co-located in this file,
+# CLI-managed membership).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the outline-kanidm-oauth2-credentials
+# secret in THIS namespace (services) - the HelmRelease's env
+# secretKeyRefs consume it from here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: outline
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Outline
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # Callback from ks.yaml REDIRECT_URL.
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/oidc.callback
+  # Login gate at the IdP: kanidm intersects the requested scopes with
+  # the scope maps of the groups the user is (transitively) a member of,
+  # and denies the authorize step when they don't cover them (verified
+  # in 1.11.2, process_requested_scopes_for_identity - with no scopeMap
+  # at all, every request is denied). Only outline-users members can
+  # complete the login; the scope list is what the outline server
+  # requests (OIDC_SCOPES: openid profile email).
+  scopeMap:
+    - group: outline-users
+      scopes:
+        - openid
+        - profile
+        - email
+---
+# Base-access group for the outline login (the scopeMap on the client
+# above admits only its members, transitively). No `members` field:
+# membership is CLI-managed - kanidm group add-members outline-users
+# <user> - so additions survive the kaniop reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: outline-users
+spec:
+  kanidmRef:
+    # Cross-namespace: the Kanidm instance lives in auth-system.
+    name: kanidm
+    namespace: auth-system
+  description: "Outline base-access group (CLI-managed membership)"

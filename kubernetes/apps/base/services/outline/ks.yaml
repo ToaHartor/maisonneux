@@ -8,6 +8,10 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: outline
+  dependsOn:
+    - name: kaniop
+      # The kanidm IdP operator that manages the outline OAuth2 client.
+      namespace: auth-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
@@ -48,6 +52,9 @@ spec:
       SECRET2_KEY_NAME: outline-utils-key
       SECRET2_KEY_TYPE: 64hexa
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth' - the kanidm tree
+      # tracks it, the authentik host is hardcoded to 'idm' now).
+      auth_subdomain: ${auth_subdomain}
       psql_cluster_name: ${psql_cluster_name}
       psql_database_namespace: ${psql_database_namespace}
       quote: '"'
