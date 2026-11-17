@@ -72,9 +72,15 @@ jellyfin-admins@<kanidm domain>
 jellyfin-admins@<kanidm domain>
 ```
 
-- Enable role-based folder access
-
-Do the folder mapping for each listed role and allow access in accordance to the groups. The role values are the kanidm group SPNs : the `groups` claim carries one uuid + one SPN per group, so the SPN is the matchable value (an authentik-era mapping on bare group names does not carry over).
+- **Inside the provider settings** (per-provider, not global): tick
+  "Enable Role-Based Folder Access", then do the folder mapping for each
+  listed role, allowing access in accordance to the groups. Without that
+  checkbox the mappings are never applied and every SSO user ends up with
+  zero folders. Role values are the kanidm group SPNs : the `groups` claim
+  carries one uuid + one SPN per group, so the SPN is the matchable value
+  (an authentik-era mapping on bare group names does not carry over).
+  - The folder set is computed at the **next SSO login** — mapping edits and
+    new group grants apply on re-login, not live.
 
 - Role Claim
 
