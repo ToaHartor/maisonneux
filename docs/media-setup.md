@@ -62,7 +62,7 @@ With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
 - Roles :
 
 ```text
-jellyfin-users@<kanidm domain>
+jellyfin-viewers@<kanidm domain>
 jellyfin-admins@<kanidm domain>
 ```
 
@@ -96,9 +96,9 @@ groups
 
 - Scheme override : `https`
 
-Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. Basic access : `kanidm group add-members jellyfin-users <name>` ; admin access : `kanidm group add-members jellyfin-admins <name>` (the admin group is nested into `jellyfin-users`, so it also opens the login).
+Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. Viewer access : `kanidm group add-members jellyfin-viewers <name>` ; admin access : `kanidm group add-members jellyfin-admins <name>` (both role groups are nested into `jellyfin-users`, so either one also opens the login).
 
-Note the split of duties : the login itself is gated at the IdP by the client's scope map - only `jellyfin-users` members (transitively, via the nested `jellyfin-admins`) can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
+Note the split of duties : the login itself is gated at the IdP by the client's scope map - only `jellyfin-users` members (transitively, via the nested `jellyfin-viewers` / `jellyfin-admins`) can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
 
 Existing accounts : kanidm issues a new `sub` per person, so the plugin cannot reuse the authentik-era SSO link on the first Kanidm login. Non-admins re-attach automatically by username match (kanidm's `preferred_username`); admin accounts are never auto-linked and must be linked manually from the user's settings, or they land on a fresh account. Watch state (playback progress, favorites) lives on the account - link before relying on it.
 
