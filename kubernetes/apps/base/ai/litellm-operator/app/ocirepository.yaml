@@ -10,6 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 0.0.26
-    digest: sha256:2e988d8029fac1ec29bdeebec3d66c25f867dde5d1488c64ef37875036a3b84c
+    tag: 0.0.28
+    digest: sha256:c0ce3957f0b7e12abd80536cd7103e7807d0d748ad4373eb651870ea986ece12
   url: oci://ghcr.io/home-operations/charts/litellm-operator
