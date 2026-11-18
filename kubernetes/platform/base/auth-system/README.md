@@ -406,6 +406,49 @@ OIDC applications. The authentik `proxy-application` components +
     (WAKAPI_OIDC_ALLOW_SIGNUP=true). The client also needs
     allowInsecureClientDisablePkce (wakapi's authorize redirect
     sends no code challenge, same class as the outline fix).
+  - **onyx** (`ai`): two gotchas. First, SSO users are keyed
+    on the sub (`oauth_account.account_id`, the fastapi-users
+    OAuthAccount row) with email auto-linking hardcoded off (a
+    second-IdP-account-takeover guard), so a pre-cutover user's
+    first kanidm login provisions a DUPLICATE user row instead of
+    re-attaching. Per pre-cutover user, in the onyx postgres:
+    `UPDATE oauth_account SET account_id = '<kanidm person uuid>'
+    WHERE oauth_name = 'openid' AND user_id = <user row id>;`
+    (verify the live oauth_name with
+    `SELECT DISTINCT oauth_name FROM oauth_account;` first).
+    Second, since the v5 `sso_provider` table the OIDC provider
+    config (discovery URL, client id/secret, scopes, pkce, allowed
+    domains) lives in the onyx postgres, seeded ONCE from the
+    env vars — env changes afterwards do nothing. The supported
+    write path is the admin UI's SSO provider page (the
+    /admin/sso provider API: discovery URL is fetched-and-validated
+    on save, credentials masked, the client cache TTL is ~10min).
+    So the cutover step is: push the GitOps commit (kaniop emits
+    the credentials secret), then in the onyx admin UI point the
+    provider at the kanidm discovery URL (alias form, see the
+    endpoint map above) + the new client id/secret from the
+    onyx-kanidm-oauth2-credentials secret. The env vars that
+    still flow from GitOps: OIDC_PKCE_ENABLED (forces PKCE on
+    regardless of the row) and OIDC_SCOPE_OVERRIDE (only when the
+    row has no `scopes` key of its own). Do the flip while the old
+    login still works (authentik is up until the Phase 5 cleanup) and
+    verify the kanidm login in a fresh incognito session - a failed
+    flip is reversible from the still-live session. Out-of-band
+    recovery (UI unreachable, e.g. a broken kanidm client after the
+    flip): the `config` column is PLAINTEXT JSON in the MIT build -
+    `encrypt_string_to_bytes` is a versioned no-op outside the
+    EE/cloud encryption - so psql into the onyx postgres and
+    `SELECT name, enabled, config::text FROM sso_provider;` /
+    `UPDATE sso_provider SET config = convert_to('<known-good
+    JSON>','UTF8') WHERE name='openid';` - no restart needed (the
+    client cache TTL is ~10min, restart the api pod to force it).
+    The kanidm row's JSON is `{client_id: 'onyx',
+    client_secret: <kaniop secret>, legacy_callback: true,
+    openid_config_url: <per-client discovery, alias form>}` -
+    `legacy_callback` must stay true so the callback remains
+    /auth/oidc/callback (the new-style rows would use
+    /api/auth/oidc/openid/callback, which the kanidm client did
+    not register).
   - **karakeep** (`services`) and **papra** (`services`): keying is
     safe — both are better-auth based with email-based account
     linking enabled (allowDangerousEmailAccountLinking / the global
