@@ -1,0 +1,71 @@
+---
+# The OAuth2 client for wakapi's own OIDC login (kanidm IdP).
+#
+# Wakapi is a native-OIDC app: the server's WAKAPI_OIDC_PROVIDERS_0_*
+# envs describe the provider (the Go oidc library fetches the
+# discovery document from the per-client issuer, so the ENDPOINT env
+# in the HelmRelease is the /oauth2/openid/wakapi issuer URL - the
+# library appends /.well-known/openid-configuration itself). No
+# traefik gate: access is enforced at the IdP by the scopeMap below
+# (the wakapi-users base group, co-located in this file,
+# CLI-managed membership).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the wakapi-kanidm-oauth2-credentials
+# secret in THIS namespace (services) - the HelmRelease's env
+# secretKeyRefs consume it from here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: wakapi
+spec:
+  # Cross-namespace: the Kanidm instance lives in the auth-system
+  # namespace.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Wakapi
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # Wakapi's authorize redirect is a bare oauth2.AuthCodeURL(state)
+  # with no code challenge (verified in the deployed 2.18.2 source,
+  # routes/login.go), while kanidm enforces PKCE for confidential
+  # clients by default - without this opt-out the authorize step dies
+  # with 'No PKCE code challenge was provided'. Kaniop maps this to
+  # kanidm's disable-pkce flag as a live update, no re-creation.
+  allowInsecureClientDisablePkce: true
+  # The provider NAME in the HelmRelease envs (kanidm) is part of the
+  # callback path (wakapi builds {publicUrl}/oidc/{name}/callback).
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/oidc/kanidm/callback
+  # Login gate at the IdP: kanidm intersects the requested scopes with
+  # the scope maps of the groups the user is (transitively) a member of,
+  # and denies the authorize step when they don't cover them (verified
+  # in 1.11.2, process_requested_scopes_for_identity - with no scopeMap
+  # at all, every request is denied). Only wakapi-users members can
+  # complete the login; wakapi hardcodes the openid profile email
+  # scopes regardless of provider config.
+  scopeMap:
+    - group: wakapi-users
+      scopes:
+        - openid
+        - profile
+        - email
+---
+# Base-access group for the wakapi login (the scopeMap on the client
+# above admits only its members, transitively). No `members` field:
+# membership is CLI-managed - kanidm group add-members wakapi-users
+# <user> - so additions survive the kaniop reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: wakapi-users
+spec:
+  kanidmRef:
+    # Cross-namespace: the Kanidm instance lives in auth-system.
+    name: kanidm
+    namespace: auth-system
+  description: "Wakapi base-access group (CLI-managed membership)"

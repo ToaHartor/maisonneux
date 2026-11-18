@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the wakapi-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik wakapi-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -21,7 +26,7 @@ spec:
       wakapi:
         annotations:
           # Reload pod on secret/cm change. As we use external secrets with valuesfrom (so not mounted in the deployment), we need to tell which resources to watch
-          secret.reloader.stakater.com/reload: "${SECRET_KEY_NAME},${PSQL_DB_USER}-db-creds,${APP}-oidc-authentik-application"
+          secret.reloader.stakater.com/reload: "${SECRET_KEY_NAME},${PSQL_DB_USER}-db-creds,${APP}-kanidm-oauth2-credentials"
         type: deployment
         strategy: RollingUpdate
         rollingUpdate:
@@ -94,25 +99,28 @@ spec:
                 value: "true"
               - name: WAKAPI_DISABLE_LOCAL_AUTH
                 value: "true"
+              # The provider NAME is part of the callback path that the
+              # kanidm client registers (see oauth2-client.yaml).
               - name: WAKAPI_OIDC_PROVIDERS_0_NAME
-                value: "authentik"
+                value: "kanidm"
               - name: WAKAPI_OIDC_PROVIDERS_0_DISPLAY_NAME
-                value: "Authentik"
+                value: "Kanidm"
               - name: WAKAPI_OIDC_PROVIDERS_0_CLIENT_ID
                 valueFrom:
                   secretKeyRef:
-                    name: ${APP}-oidc-authentik-application
-                    key: clientID
+                    name: ${APP}-kanidm-oauth2-credentials
+                    key: CLIENT_ID
               - name: WAKAPI_OIDC_PROVIDERS_0_CLIENT_SECRET
                 valueFrom:
                   secretKeyRef:
-                    name: ${APP}-oidc-authentik-application
-                    key: clientSecret
+                    name: ${APP}-kanidm-oauth2-credentials
+                    key: CLIENT_SECRET
+              # The Go oidc library fetches the discovery document from
+              # {endpoint}/.well-known/openid-configuration, so the
+              # endpoint is the kanidm per-client ISSUER (not the
+              # discovery URL) - the alias path is served by kanidm.
               - name: WAKAPI_OIDC_PROVIDERS_0_ENDPOINT
-                valueFrom:
-                  secretKeyRef:
-                    name: ${APP}-oidc-authentik-application
-                    key: issuerURL
+                value: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}"
             resources:
               requests:
                 cpu: 100m

@@ -8,6 +8,10 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: wakapi
+  dependsOn:
+    - name: kaniop
+      # The kanidm IdP operator that manages the wakapi OAuth2 client.
+      namespace: auth-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
@@ -41,6 +45,9 @@ spec:
       GATEWAY_SVC_NAME: wakapi
       GATEWAY_SVC_PORT: "3000"
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth' - the kanidm tree
+      # tracks it, the authentik host is hardcoded to 'idm' now).
+      auth_subdomain: ${auth_subdomain}
       main_domain_websecure: ${main_domain_websecure}
       psql_cluster_name: ${psql_cluster_name}
       psql_database_namespace: ${psql_database_namespace}
