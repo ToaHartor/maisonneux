@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the onyx-kanidm-oauth2-credentials secret in the ai
+    # namespace. The authentik onyx-oidc application stays deployed but
+    # dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -386,10 +391,14 @@ spec:
           S3_AWS_SECRET_ACCESS_KEY: secretKey
       oauth:
         enabled: true
-        existingSecret: "${APP}-oidc-authentik-application"
+        # kaniop emits the kanidm client credentials (the onyx
+        # KanidmOAuth2Client in this tree) as the
+        # onyx-kanidm-oauth2-credentials secret in this namespace;
+        # the key names are uppercase, unlike the authentik-era secret.
+        existingSecret: "onyx-kanidm-oauth2-credentials"
         secretKeys:
-          OAUTH_CLIENT_ID: clientID
-          OAUTH_CLIENT_SECRET: clientSecret
+          OAUTH_CLIENT_ID: CLIENT_ID
+          OAUTH_CLIENT_SECRET: CLIENT_SECRET
       opensearch:
         enabled: true
         existingSecret: "${SECRET_CREDS_NAME}"
@@ -441,10 +450,19 @@ spec:
       DEFAULT_USER_FILE_MAX_UPLOAD_SIZE_MB: "500" # 500MB
       # Auth
       AUTH_TYPE: "oidc"
-      # Specification no longer works post 4.4.0 ....
-      # TODO : removal is planned in 4.5.x...
-      OPENID_CONFIG_URL: https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration
+      # Per-client discovery document on kanidm. The onyx backend fetches
+      # this URL as the discovery document itself (httpx-oauth OpenID,
+      # no .well-known suffix appended), and its issuer-ownership check
+      # requires the URL's path to live under the per-client issuer
+      # (/oauth2/openid/onyx) - so the alias form with the suffix, not
+      # the /.well-known/... standard form, is the one that passes.
+      OPENID_CONFIG_URL: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}/.well-known/openid-configuration
       REQUIRE_EMAIL_VERIFICATION: "false"
+      # The backend sends no code_challenge by default (off for legacy
+      # deployments); opt in so the S256 challenge satisfies kanidm's
+      # enforced-PKCE default instead of opting the kanidm client out
+      # of PKCE.
+      OIDC_PKCE_ENABLED: "true"
       # TRACK_EXTERNAL_IDP_EXPIRY:
       OIDC_SCOPE_OVERRIDE: "openid,profile,email,email_verified,offline_access"
       # External AI models

@@ -1,0 +1,80 @@
+---
+# The OAuth2 client for onyx's own OIDC login (kanidm IdP).
+#
+# Onyx is a native-OIDC app: the backend runs its own OIDC login
+# (the OAUTH_*/OPENID_CONFIG_URL envs in the HelmRelease, the v5 sso_provider
+# row seeded from them), pointed at this client. No traefik gate: access is
+# enforced at the IdP by the scopeMap below (the onyx-users base group,
+# co-located in this file, CLI-managed membership).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the onyx-kanidm-oauth2-credentials secret in
+# THIS namespace (ai) - the HelmRelease's auth.oauth.existingSecret consumes
+# it from here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: onyx
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Onyx
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # The callback the onyx backend registers: WEB_DOMAIN + the legacy
+  # /auth/oidc/callback path (the v5 multi-provider router forwards
+  # legacy-callback rows there; verified in the v5.1.1 source).
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/oidc/callback
+  # Login gate at the IdP: kanidm intersects the requested scopes with
+  # the scope maps of the groups the user is (transitively) a member of,
+  # and denies the authorize step when they don't cover them (verified
+  # in 1.11.2, process_requested_scopes_for_identity - with no scopeMap
+  # at all, every request is denied). Only onyx-users members can
+  # complete the login; the scope list is what the onyx backend requests
+  # (OIDC_SCOPE_OVERRIDE: openid,profile,email,email_verified,
+  # offline_access).
+  #
+  # email_verified is a scope the onyx backend requests by name; kanidm
+  # emits the email_verified claim as true whenever the person has a
+  # primary mail (s_claims_for_account), which is exactly what the
+  # onyx email guard accepts (it tolerates the claim being absent, which
+  # is the no-mail case, but rejects an explicit false).
+  #
+  # offline_access is in the explicit scope override, so onyx never
+  # drops it (the discovery-document auto-add/drop path only applies to
+  # auto-added scopes) and it must be grantable here for refresh
+  # tokens.
+  #
+  # PKCE: no opt-out here - the backend sends no code_challenge by
+  # default, so the HelmRelease sets OIDC_PKCE_ENABLED=true (the
+  # documented opt-in) and the S256 challenge satisfies kanidm's
+  # enforced-PKCE default as-is.
+  scopeMap:
+    - group: onyx-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - email_verified
+        - offline_access
+---
+# Base-access group for the onyx login (the scopeMap on the client above
+# admits only its members, transitively). No `members` field: membership
+# is CLI-managed - kanidm group add-members onyx-users <user> - so
+# additions survive the kaniop reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: onyx-users
+spec:
+  kanidmRef:
+    # Cross-namespace: the Kanidm instance lives in auth-system.
+    name: kanidm
+    namespace: auth-system
+  description: "Onyx base-access group (CLI-managed membership)"
