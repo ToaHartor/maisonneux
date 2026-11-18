@@ -414,7 +414,9 @@ spec:
               # above - no suffix is appended anymore).
               issuerUrl: {{ .Values.kanidmOidc.issuerUrl }}
               mobileRedirectUri: "{{ .Values.kanidmOidc.mobileRedirectUri }}"
-              signingAlgorithm: RS256
+              # Kanidm signs its tokens with ES256 (ECDSA P-256) - the
+              # authentik-era RS256 pin breaks the id-token validation.
+              signingAlgorithm: ES256
               profileSigningAlgorithm: none
               storageLabelClaim: preferred_username
               # defaultStorageQuota:
