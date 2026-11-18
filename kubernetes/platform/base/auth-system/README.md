@@ -377,7 +377,7 @@ OIDC applications. The authentik `proxy-application` components +
   footer — a missing mount is cosmetic, not a failure.
 - Apps that key their SSO user row on the IdP `sub` claim orphan that
   row at the authentik→kanidm cutover (kanidm issues a new sub for
-  the same person). Standing per-app remedies, first two verified:
+  the same person). Standing per-app remedies:
   - **immich** (`services`): one-time `UPDATE "user" SET "oauthId" =
     NULL WHERE email = '...';` — the next kanidm login auto-relinks
     the new sub by email (`auth.service` email-link branch; immich's
@@ -388,6 +388,20 @@ OIDC applications. The authentik `proxy-application` components +
   - **grafana** (`platform`): `auth.oauth_allow_insecure_email_lookup:
     "true"` (commit `07986580`) — grafana 11+ disables the email
     attach by default, so a sub-mismatched row fails user sync.
+  - **wakapi** (`services`): user rows are keyed on the
+    (auth_type, sub) pair (`users.auth_type`/`users.sub`, unique
+    index idx_oidc). Per pre-cutover user: `UPDATE users SET
+    auth_type = 'kanidm', sub = '<kanidm person uuid>' WHERE
+    auth_type = 'authentik';` — without it the first kanidm login
+    creates a suffixed duplicate account through the signup path
+    (WAKAPI_OIDC_ALLOW_SIGNUP=true). The client also needs
+    allowInsecureClientDisablePkce (wakapi's authorize redirect
+    sends no code challenge, same class as the outline fix).
+  - **karakeep** (`services`) and **papra** (`services`): keying is
+    safe — both are better-auth based with email-based account
+    linking enabled (allowDangerousEmailAccountLinking / the global
+    account.accountLinking), so the first kanidm login re-links the
+    new sub onto the existing user row by email; no DB fix.
   Auto-registered post-cutover rows are unaffected; only pre-cutover
   users need the fix. Check each Phase 4 app's user-table keying
   (sub vs email vs preferred_username) before its cutover — the
