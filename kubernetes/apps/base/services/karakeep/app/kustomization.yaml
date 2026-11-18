@@ -5,4 +5,5 @@ kind: Kustomization
 resources:
   - traefik-headers.yaml
   - ocirepository.yaml
+  - oauth2-client.yaml
   - helmrelease.yaml

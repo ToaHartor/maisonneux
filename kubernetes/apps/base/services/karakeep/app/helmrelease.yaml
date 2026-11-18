@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the karakeep-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik karakeep-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -21,7 +26,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -100,19 +105,22 @@ spec:
                     key: secretKey
               ASSET_STORE_S3_FORCE_PATH_STYLE: true
               # OIDC auth
-              OAUTH_WELLKNOWN_URL: "https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
+              OAUTH_WELLKNOWN_URL: "https://${auth_subdomain}.${main_domain_websecure}/.well-known/openid-configuration/oauth2/openid/${APP}"
               OAUTH_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:
-                    name: ${APP}-oidc-authentik-application
-                    key: clientID
+                    name: ${APP}-kanidm-oauth2-credentials
+                    key: CLIENT_ID
               OAUTH_CLIENT_SECRET:
                 valueFrom:
                   secretKeyRef:
-                    name: ${APP}-oidc-authentik-application
-                    key: clientSecret
+                    name: ${APP}-kanidm-oauth2-credentials
+                    key: CLIENT_SECRET
               OAUTH_SCOPE: "openid email profile"
-              OAUTH_PROVIDER_NAME: Authentik
+              OAUTH_PROVIDER_NAME: Kanidm
+              # Re-links a pre-cutover user row (keyed on the authentik-era
+              # sub) to the new kanidm sub by email on first login, so no
+              # orphan accounts are created by the IdP switch.
               OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: true # We also own the oauth client anyway
               # AI settings
               # TODO : if model changes, change the following
