@@ -1,0 +1,63 @@
+---
+# The OAuth2 client for papra's own OIDC login (kanidm IdP).
+#
+# Papra is a native-OIDC app: the better-auth genericOAuth plugin in
+# the papra server consumes a provider spec rendered from the
+# papra-oidc-spec ExternalSecret (HelmRelease rawResources), which in
+# turn is templated from the kaniop credentials secret emitted for
+# this client. No traefik gate: access is enforced at the IdP by the
+# scopeMap below (the papra-users base group, co-located in this file,
+# CLI-managed membership).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the papra-kanidm-oauth2-credentials
+# secret in THIS namespace (services) - the ExternalSecret's
+# kubernetes store (services-secretstore) reads it from here.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: papra
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Papra
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # better-auth registers the callback route per provider id, so the
+  # callback follows the providerId in the provider spec below ('kanidm').
+  # No PKCE opt-out: the provider spec sets pkce explicitly.
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/api/auth/oauth2/callback/kanidm
+  # Login gate at the IdP: kanidm intersects the requested scopes with
+  # the scope maps of the groups the user is (transitively) a member of,
+  # and denies the authorize step when they don't cover them (verified
+  # in 1.11.2, process_requested_scopes_for_identity - with no scopeMap
+  # at all, every request is denied). Only papra-users members can
+  # complete the login; the scope list is what the provider spec below
+  # requests (openid profile email).
+  scopeMap:
+    - group: papra-users
+      scopes:
+        - openid
+        - profile
+        - email
+---
+# Base-access group for the papra login (the scopeMap on the client
+# above admits only its members, transitively). No `members` field:
+# membership is CLI-managed - kanidm group add-members papra-users
+# <user> - so additions survive the kaniop reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: papra-users
+spec:
+  kanidmRef:
+    # Cross-namespace: the Kanidm instance lives in auth-system.
+    name: kanidm
+    namespace: auth-system
+  description: "Papra base-access group (CLI-managed membership)"

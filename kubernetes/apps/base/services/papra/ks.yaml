@@ -8,6 +8,10 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: papra
+  dependsOn:
+    - name: kaniop
+      # The kanidm IdP operator that manages the papra OAuth2 client.
+      namespace: auth-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
@@ -43,6 +47,9 @@ spec:
       SECRET_KEY_NAME: papra-auth-secret
       SECRET_KEY_TYPE: secret-key
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth' - the kanidm tree
+      # tracks it, the authentik host is hardcoded to 'idm' now).
+      auth_subdomain: ${auth_subdomain}
       quote: '"'
       patch_dns: ${quote}${patch_dns:=false}${quote}
       traefik_lb_ip: ${traefik_lb_ip}

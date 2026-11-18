@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the papra-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik papra-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -27,7 +32,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -52,7 +57,7 @@ spec:
       papra:
         annotations:
           # Reload pod on secret/cm change. As we use external secrets with valuesfrom (so not mounted in the deployment), we need to tell which resources to watch
-          secret.reloader.stakater.com/reload: "${S3_USER}-garage,${SECRET_KEY_NAME},${APP}-oidc-authentik-application,papra-oidc-spec"
+          secret.reloader.stakater.com/reload: "${S3_USER}-garage,${SECRET_KEY_NAME},${APP}-kanidm-oauth2-credentials,papra-oidc-spec"
           # configmap.reloader.stakater.com/reload: "opencloud-config"
           homelab/use-local-dns: ${quote}${patch_dns:=false}${quote}
         pod:
@@ -158,18 +163,18 @@ spec:
           # metadata:
           spec:
             data:
+              # The kaniop credentials secret (emitted by the kaniop
+              # operator for the kanidm OAuth2 client, co-located in this
+              # app tree). The store is a plain kubernetes store scoped
+              # to this namespace, so it reads the secret directly.
               - secretKey: clientID
                 remoteRef:
-                  key: &oidc-secret ${APP}-oidc-authentik-application
-                  property: clientID
+                  key: &oidc-secret ${APP}-kanidm-oauth2-credentials
+                  property: CLIENT_ID
               - secretKey: clientSecret
                 remoteRef:
                   key: *oidc-secret
-                  property: clientSecret
-              - secretKey: issuerURL
-                remoteRef:
-                  key: *oidc-secret
-                  property: issuerURL
+                  property: CLIENT_SECRET
             refreshInterval: 5m
             secretStoreRef:
               kind: ClusterSecretStore
@@ -182,13 +187,14 @@ spec:
                   oidc-spec: |
                     [
                       {
-                        "providerId": "authentik",
-                        "providerName": "Authentik",
+                        "providerId": "kanidm",
+                        "providerName": "Kanidm",
                         "clientId": "{{ `{{ .clientID }}` }}",
                         "clientSecret": "{{ `{{ .clientSecret }}` }}",
                         "type": "oidc",
-                        "discoveryUrl": "{{ `{{ .issuerURL }}` }}.well-known/openid-configuration",
-                        "scopes": ["openid", "profile", "email"]
+                        "discoveryUrl": "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/.well-known/openid-configuration/oauth2/openid/${APP}",
+                        "scopes": ["openid", "profile", "email"],
+                        "pkce": true
                       }
                     ]
                 engineVersion: v2
