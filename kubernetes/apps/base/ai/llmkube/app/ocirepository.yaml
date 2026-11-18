@@ -10,6 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 0.10.17
-    digest: sha256:7f8a5d0d7b08a6e7229a3224eda194e36a2dce5d0960ef6f97b4bfe3f2f15c02
+    tag: 0.10.19
+    digest: sha256:13380f7e22f5132249261eecab5dc71f899080966c220ea5122f2cee045cd2ee
   url: oci://ghcr.io/defilantech/charts/llmkube
