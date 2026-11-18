@@ -10,8 +10,8 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 26.7.2
-    digest: sha256:85ade07a6d71ef74e5346e1430240702df13f4eea808b0a201ee3684d62f2490
+    tag: 26.7.3
+    digest: sha256:33abc5d73a6fa2989ecc9c2e977b08040ff5d644104eb6754a88234484bdde10
   url: oci://ghcr.io/home-operations/charts-mirror/nvidia-gpu-operator
   verify:
     provider: cosign
