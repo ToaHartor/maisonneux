@@ -322,6 +322,15 @@ OIDC applications. The authentik `proxy-application` components +
 
 ## Brittle bits
 
+- The endpoint map is not what it looks like: the UI views router is
+  nested under `/ui` (kanidm's create_https_server mounts
+  `views::view_router` there), so the authorize view is `/ui/oauth2`
+  and the global sign-out is `/ui/logout` — the bare `/logout` hits
+  the router's 404 catch-all ("Route not found"), which bit the
+  first signout URLs (commit `e76af17f` re-pointed litellm, outline
+  and grafana to `/ui/logout`). The token endpoint is domain-level
+  (`/oauth2/token`); issuer/discovery/userinfo/JWKS are per-client
+  under `/oauth2/openid/<client>`.
 - The backend TLS chain is `kanidm-tls` (leaf, SAN
   `auth.${DOMAIN}`) signed by the self-signed `kanidm-ca` anchor,
   trusted in-cluster via the BackendTLSPolicy `caCertificateRefs`
