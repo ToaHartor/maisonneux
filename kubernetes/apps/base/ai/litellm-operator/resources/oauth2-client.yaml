@@ -1,10 +1,12 @@
 ---
 # The OAuth2 client for the litellm proxy's own OIDC SSO login (kanidm
-# IdP). The live proxy is operator-managed (the LiteLLMProxy CR in the
-# litellm-operator tree renders the env from its spec), but the client
-# belongs to the litellm app tree: kaniop emits the
-# litellm-kanidm-oauth2-credentials secret in the ai namespace and both
-# trees' GENERIC_CLIENT_ID/SECRET env reference it from there.
+# IdP). The live proxy is operator-managed (the LiteLLMProxy CR in this
+# tree renders the env from its spec), so the client lives here in the
+# ACTIVE litellm-resources Kustomization - the litellm app tree's own
+# Kustomization is dormant (commented out of the ai namespace build),
+# so nothing applies from there. Kaniop emits the
+# litellm-kanidm-oauth2-credentials secret in the ai namespace and the
+# LiteLLMProxy env references it from there.
 #
 # The litellm proxy (BerriAI v1.106.2, generic SSO,
 # litellm/proxy/management_endpoints/ui_sso.py) passes the pre-flights:

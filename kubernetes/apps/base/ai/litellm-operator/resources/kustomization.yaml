@@ -9,4 +9,5 @@ resources:
   - mcp/flux-operator.yaml
   - litellmmodels.yaml
   - litellmproxy.yaml
+  - oauth2-client.yaml
   - servicemonitor.yaml
