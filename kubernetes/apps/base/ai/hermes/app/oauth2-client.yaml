@@ -32,10 +32,14 @@ spec:
   preferShortUsername: true
   strictRedirectUrl: true
   disableConsentPrompt: true
-  # Callback on the dashboard subdomain: the plugin builds it as
-  # {HERMES_DASHBOARD_PUBLIC_URL}/auth/callback.
+  # Callback on the webapp subdomain: the dashboard's OIDC plugin
+  # builds it as {webapp public_url}/auth/callback, and the machine-
+  # level config pins the webapp listener's public_url to SUBDOMAIN
+  # (hermes-machine-config/config.yaml, webapp.public_url) - the
+  # HERMES_DASHBOARD_PUBLIC_URL env does not win. Same URL the
+  # authentik-era provider registered.
   redirectUrl:
-    - https://${DASHBOARD_SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/callback
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/callback
   # Login gate at the IdP: kanidm intersects the requested scopes with
   # the scope maps of the groups the user is (transitively) a member of,
   # and denies the authorize step when they don't cover them (verified
