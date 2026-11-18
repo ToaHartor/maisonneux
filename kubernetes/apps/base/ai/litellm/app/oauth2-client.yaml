@@ -1,0 +1,81 @@
+---
+# The OAuth2 client for the litellm proxy's own OIDC SSO login (kanidm
+# IdP). The live proxy is operator-managed (the LiteLLMProxy CR in the
+# litellm-operator tree renders the env from its spec), but the client
+# belongs to the litellm app tree: kaniop emits the
+# litellm-kanidm-oauth2-credentials secret in the ai namespace and both
+# trees' GENERIC_CLIENT_ID/SECRET env reference it from there.
+#
+# The litellm proxy (BerriAI v1.106.2, generic SSO,
+# litellm/proxy/management_endpoints/ui_sso.py) passes the pre-flights:
+# - PKCE: off by default, enabled via GENERIC_CLIENT_USE_PKCE=true
+#   (S256, server-side verifier cache) - set on both env blocks
+# - signing: the generic flow verifies via the userinfo endpoint, no
+#   algorithm pin (kanidm's ES256 is fine)
+# - user rows: the SSO upsert matches on sso_user_id (the IdP sub),
+#   falling back to the email - so pre-cutover users re-attach via
+#   email, but their sso_user_id stays stale (authentik sub) until the
+#   one-time DB patch, see the auth-system README Brittle bits
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: litellm
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: LiteLLM
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # litellm's generic SSO callback (the same URL the ks REDIRECT_URL
+  # variable registers for the authentik provider).
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/sso/callback
+  # Login gate at the IdP (admin-only app): kanidm intersects the
+  # requested scopes with the scope maps of the groups the user is
+  # (transitively) a member of and denies the authorize step otherwise
+  # (verified in 1.11.2). Only litellm-users members can log in;
+  # litellm-admins (nested below) drives the proxy_admin role via the
+  # GENERIC_ROLE_MAPPINGS_* env + the groups claim.
+  scopeMap:
+    - group: litellm-users
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+---
+# Base-access group for the litellm proxy login (the scopeMap on the
+# client above admits only its members). Kaniop-managed: members is
+# the exact nesting list [litellm-admins] - CLI grants on
+# litellm-admins transitively satisfy the gate, direct human adds here
+# would be wiped by the reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: litellm-users
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "LiteLLM base-access group (CLI-managed, admin-only)"
+  members:
+    - litellm-admins
+---
+# Role group: members get proxy_admin on the proxy via the
+# GENERIC_ROLE_MAPPINGS_ROLES env (groups claim, SPN match). No
+# members field: CLI-managed - kanidm group add-members litellm-admins
+# <user>.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: litellm-admins
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "LiteLLM proxy admins (CLI-managed membership)"

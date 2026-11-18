@@ -6,6 +6,10 @@ metadata:
   name: litellm
 spec:
   dependsOn:
+    - name: kaniop
+      # The kanidm IdP operator that emits the litellm OAuth2
+      # credentials secret in ai.
+      namespace: auth-system
     - name: llmkube-resources # needed for llm access
   commonMetadata:
     labels:
@@ -46,6 +50,8 @@ spec:
       SECRET_CREDS_USER: admin
       REDIRECT_URL: https://llm.${main_domain_websecure}/sso/callback
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth').
+      auth_subdomain: ${auth_subdomain}
       psql_cluster_name: ${psql_cluster_name}
       psql_database_namespace: ${psql_database_namespace}
       main_domain: ${main_domain}
