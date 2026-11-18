@@ -27,8 +27,10 @@ spec:
       disable_login_form: "true"
       oauth_auto_login: "false"
       # kanidm's global logout (terminates the IdP session; the per-app
-      # end-session URLs authentik offered don't exist there).
-      signout_redirect_url: "https://${auth_subdomain}.${DOMAIN}/logout"
+      # end-session URLs authentik offered don't exist there). The UI
+      # views router is nested under /ui (create_https_server), so it
+      # is /ui/logout - the bare /logout hits the 404 catch-all.
+      signout_redirect_url: "https://${auth_subdomain}.${DOMAIN}/ui/logout"
       # IdP migration (authentik -> kanidm): grafana 11+ keys SSO logins
       # on the IdP's sub claim by default, so existing rows created under
       # authentik (a different sub) fail user sync with 'user not found'

@@ -96,7 +96,10 @@ spec:
     - name: GENERIC_USERINFO_ENDPOINT
       value: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}/userinfo"
     - name: PROXY_LOGOUT_URL
-      value: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/logout
+      # The UI views router is nested under /ui (kanidm's
+      # create_https_server), so the global logout is /ui/logout -
+      # the bare /logout hits the 404 catch-all.
+      value: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/ui/logout
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: "true"
     - name: GENERIC_CLIENT_USE_PKCE

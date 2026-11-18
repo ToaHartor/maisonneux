@@ -114,7 +114,7 @@ spec:
       GENERIC_AUTHORIZATION_ENDPOINT: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/ui/oauth2"
       GENERIC_TOKEN_ENDPOINT: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/token"
       GENERIC_USERINFO_ENDPOINT: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}/userinfo"
-      PROXY_LOGOUT_URL: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/logout
+      PROXY_LOGOUT_URL: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/ui/logout
       AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
       GENERIC_CLIENT_USE_PKCE: "true"
       GENERIC_ROLE_MAPPINGS_GROUP_CLAIM: "groups"

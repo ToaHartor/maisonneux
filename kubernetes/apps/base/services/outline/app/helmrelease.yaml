@@ -111,7 +111,7 @@ spec:
               OIDC_AUTH_URI: https://${auth_subdomain}.${main_domain_websecure}/ui/oauth2
               OIDC_TOKEN_URI: https://${auth_subdomain}.${main_domain_websecure}/oauth2/token
               OIDC_USERINFO_URI: https://${auth_subdomain}.${main_domain_websecure}/oauth2/openid/${APP}/userinfo
-              OIDC_LOGOUT_URI: https://${auth_subdomain}.${main_domain_websecure}/logout
+              OIDC_LOGOUT_URI: https://${auth_subdomain}.${main_domain_websecure}/ui/logout
               OIDC_USERNAME_CLAIM: preferred_username
               OIDC_DISPLAY_NAME: Kanidm
               OIDC_SCOPES: openid profile email
