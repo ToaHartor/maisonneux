@@ -30,6 +30,16 @@ spec:
   preferShortUsername: true
   strictRedirectUrl: true
   disableConsentPrompt: true
+  # Outline's server-side OIDC library does not send a code_challenge,
+  # while kanidm enforces PKCE for confidential clients by default
+  # (authorize step fails with 'No PKCE code challenge was provided'
+  # -> unrecoverable UI error 'InvalidState'). Disable PKCE for this
+  # client; the exchange stays protected by the client secret over
+  # TLS. Kaniop maps this to kanidm's require_pkce flag as a live
+  # update (idm_oauth2_rs_disable_pkce), no client re-creation.
+  # Standing gotcha for the rest of the Phase 4 queue: any app whose
+  # OIDC client does not do PKCE needs the same field.
+  allowInsecureClientDisablePkce: true
   # Callback from ks.yaml REDIRECT_URL.
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/oidc.callback
