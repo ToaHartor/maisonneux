@@ -10,6 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 0.27.1
-    digest: sha256:4d3e1598853be4ad873cab42170c476f8879e65db3efa86b07b32bffc3fdb2ca
+    tag: 0.27.2
+    digest: sha256:19edfe28c1510ac19c1cbfed50bb2b1d1db9707299ebb0ef25ce2cdb473ce4eb
   url: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts/opentelemetry-kube-stack
