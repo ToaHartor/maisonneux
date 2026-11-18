@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - externalsecret.yaml
   - ocirepository.yaml
+  - oauth2-client.yaml
   - helmrelease.yaml
 configMapGenerator:
   # Profile base config + AGENTS.md: the init container copies them to

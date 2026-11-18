@@ -6,6 +6,9 @@ metadata:
   name: hermes
 spec:
   dependsOn:
+    - name: kaniop
+      # The kanidm IdP operator that manages the hermes OAuth2 client.
+      namespace: auth-system
     - name: litellm-resources # needed for llm access
     - name: memini
   commonMetadata:
@@ -49,6 +52,9 @@ spec:
       SECRET2_KEY_TYPE: 64hexa
 
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth' - the kanidm tree
+      # tracks it, the authentik host is hardcoded to 'idm' now).
+      auth_subdomain: ${auth_subdomain}
       main_domain: ${main_domain}
       main_domain_websecure: ${main_domain_websecure}
       fastdata_storage: ${fastdata_storage}

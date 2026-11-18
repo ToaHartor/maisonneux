@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the hermes-kanidm-oauth2-credentials secret in the
+    # ai namespace. The authentik hermes-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: *app
@@ -405,24 +410,29 @@ spec:
               HERMES_DASHBOARD_PORT: &dashboardPort 9119
               HERMES_DASHBOARD_PUBLIC_URL: https://${DASHBOARD_SUBDOMAIN}.${DOMAIN_WEBSECURE}
               # OIDC
+              # The dashboard's self-hosted OIDC plugin fetches the
+              # discovery document from {ISSUER}/.well-known/openid-
+              # configuration, so the value is the kanidm per-client
+              # ISSUER (the alias path serves the document on the
+              # same host, which the plugin's origin check accepts).
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 secretKeyRef:
-                  name: ${APP}-oidc-authentik-application
-                  key: clientID
+                  name: ${APP}-kanidm-oauth2-credentials
+                  key: CLIENT_ID
               HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
                 secretKeyRef:
-                  name: ${APP}-oidc-authentik-application
-                  key: clientSecret
-              # offline_access: makes authentik issue a refresh token (the hermes
-              # provider links the offline_access scope mapping via the ks.yaml
-              # patch on homelab/auth-component=true); the dashboard rotates it
-              # automatically, so the session lasts ~30 days instead of the
-              # 5-minute access token TTL.
+                  name: ${APP}-kanidm-oauth2-credentials
+                  key: CLIENT_SECRET
+              # offline_access: kanidm issues refresh tokens
+              # unconditionally (verified in 1.11.2) but still admits
+              # only scopes the client's scopeMap grants, so the
+              # dashboard keeps requesting it; the refresh token is
+              # rotated automatically (30d TTL set on the client), so
+              # the session survives idle periods far longer than the
+              # 15-minute access token TTL.
               HERMES_DASHBOARD_OIDC_SCOPES: openid profile email offline_access
               HERMES_DASHBOARD_OIDC_ISSUER:
-                secretKeyRef:
-                  name: ${APP}-oidc-authentik-application
-                  key: issuerURL
+                value: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}"
               # Additional services
               MEMINI_BASE_URL: http://memini.ai.svc.cluster.local:8080
               MEMINI_NAMESPACE: shared/hermes
