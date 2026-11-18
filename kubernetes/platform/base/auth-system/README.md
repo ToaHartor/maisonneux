@@ -315,3 +315,21 @@ OIDC applications. The authentik `proxy-application` components +
   HelmRelease `volumes` block). If the file goes missing from the
   pod, the plugin silently falls back to the built-in page with the
   footer — a missing mount is cosmetic, not a failure.
+- Apps that key their SSO user row on the IdP `sub` claim orphan that
+  row at the authentik→kanidm cutover (kanidm issues a new sub for
+  the same person). Standing per-app remedies, first two verified:
+  - **immich** (`services`): one-time `UPDATE "user" SET "oauthId" =
+    NULL WHERE email = '...';` — the next kanidm login auto-relinks
+    the new sub by email (`auth.service` email-link branch; immich's
+    admin panel says "Remember to unlink all OAuth accounts before
+    migrating to a new provider" — this is the DB form of that).
+    Symptom without the fix: the exact banner "OAuth authentication
+    failed" even though the token exchange succeeded.
+  - **grafana** (`platform`): `auth.oauth_allow_insecure_email_lookup:
+    "true"` (commit `07986580`) — grafana 11+ disables the email
+    attach by default, so a sub-mismatched row fails user sync.
+  Auto-registered post-cutover rows are unaffected; only pre-cutover
+  users need the fix. Check each Phase 4 app's user-table keying
+  (sub vs email vs preferred_username) before its cutover — the
+  one-at-a-time migration order exists precisely to isolate each
+  app's variant.
