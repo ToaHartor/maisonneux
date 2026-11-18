@@ -402,6 +402,15 @@ OIDC applications. The authentik `proxy-application` components +
     linking enabled (allowDangerousEmailAccountLinking / the global
     account.accountLinking), so the first kanidm login re-links the
     new sub onto the existing user row by email; no DB fix.
+  - **litellm** (`ai`, the proxy SSO): the SSO upsert matches on
+    `sso_user_id` (the sub), then falls back to email, so
+    pre-cutover users CAN log in after the switch (email attach)
+    but their `sso_user_id` stays the stale authentik sub —
+    one-time patch per pre-cutover user:
+    `UPDATE "LiteLLM_UserTable" SET "sso_user_id" = '<kanidm person uuid>'
+    WHERE "sso_user_id" = '<authentik sub>';` (run in the litellm
+    postgres pod). No patch still works; the patch keeps the sub
+    column consistent with the new IdP.
   Auto-registered post-cutover rows are unaffected; only pre-cutover
   users need the fix. Check each Phase 4 app's user-table keying
   (sub vs email vs preferred_username) before its cutover — the
