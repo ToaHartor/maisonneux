@@ -119,9 +119,11 @@ spec:
       GENERIC_CLIENT_USE_PKCE: "true"
       GENERIC_ROLE_MAPPINGS_GROUP_CLAIM: "groups"
       GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE: "internal_user"
-      # Python dict literal (litellm ast.literal_eval's it); SPN values
-      # match the kanidm groups claim entries exactly.
-      GENERIC_ROLE_MAPPINGS_ROLES: "{'proxy_admin': ['litellm-admins@${auth_subdomain}.${main_domain}']}"
+      # Python dict literal (litellm ast.literal_eval's it); the SPN
+      # values match the kanidm groups claim entries exactly. Each
+      # grant group maps its own role; the default role is only the
+      # last-resort fallback.
+      GENERIC_ROLE_MAPPINGS_ROLES: "{'proxy_admin': ['litellm-admins@${auth_subdomain}.${main_domain}'], 'internal_user': ['litellm-internal@${auth_subdomain}.${main_domain}']}"
     # vars needing valueFrom secret
     extraEnvVars:
       # OIDC (kaniop credentials secret, emitted in ai)
