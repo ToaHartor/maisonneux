@@ -288,6 +288,18 @@ OIDC applications. The authentik `proxy-application` components +
   reference in the authentik tree and its ~20 consumer apps was
   swapped to a hard-coded `idm` in the same commit pair; that
   hard-coding dies with authentik at decommission (Phase 5).
+- Kanidm's OAuth2 authorization codes are single-use and expire 60 s
+  after consent (verified in 1.11.2, `check_oauth2_authorise_permit`
+  sets `expiry = now + 60`). A replayed or slow callback (page
+  refresh, retrying a failed login, a stale tab re-submitting the
+  old `?code=` URL) therefore hits `POST /oauth2/token` with
+  `invalid_request` (kanidm log: "Expired token exchange request")
+  and the app's UI shows a generic "OAuth authentication failed".
+  It is not a misconfiguration: start the flow from a fresh
+  login-button click and complete it without refreshing. Watch for
+  it when debugging native-OIDC app logins: a 400 from the token
+  endpoint with no `error_description` is the stale-code signature,
+  not a credentials or scope problem.
 - Session-key URN key is `secretKey` (camelCase) — the `secret/key`
   component's emitted key; the media shared key is
   `urn:k8s:secret:media-oidc-secret-key:secretKey`.
