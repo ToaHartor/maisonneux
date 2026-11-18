@@ -102,8 +102,8 @@ spec:
               # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
               - cyberchef-users@${auth_subdomain}.${DOMAIN}
       SessionCookie:
-        # Apex-domain cookie so the gate covers the app's subdomains.
-        Domain: .${DOMAIN}
+        # Host-only cookie (no Domain attr): an apex-domain cookie would be sent
+        # to every subdomain and bloat the Cookie header past the ingress limit
         Secure: true
         HttpOnly: true
         SameSite: lax
