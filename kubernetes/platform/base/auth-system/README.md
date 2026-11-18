@@ -90,6 +90,66 @@ The git list there is structural wiring (the `media-suite` nesting)
 and should not change; all human-facing grants happen in the
 CLI-managed groups.
 
+## New app: OAuth2 client + access groups (Phase 4 recipe)
+
+For a native-OIDC app (the app runs its own openid-connect login), the
+access model is: **one `KanidmOAuth2Client` in the app's own tree**
+(kaniop emits the credentials secret there), a **mandatory scopeMap**
+that gates the login at the IdP, and **groups for the grants**. The
+kaniop-managed `<app>-users` base group is the IdP-level login gate;
+the role groups decide the *role* app-side (groups-claim SPNs —
+`grafana` via `role_attribute_path`, `jellyfin` via the plugin's
+Roles settings) — the IdP only admits or denies.
+
+1. **Client** — `oauth2-client.yaml` in the app's `app/` folder
+   (listed in its `kustomization.yaml`; `ks.yaml` gains
+   `dependsOn: kaniop` (auth-system) + the inherited `${auth_subdomain}`
+   variable). Fields: `kanidmRef: kanidm` (namespace auth-system),
+   `displayname`, `origin`/`redirectUrl` on the **app's own SUBDOMAIN**
+   (`${SUBDOMAIN}.${DOMAIN_WEBSECURE}`), `preferShortUsername`,
+   `disableConsentPrompt`, `strictRedirectUrl`. Add
+   `allowInsecureClientDisablePkce: true` when the app's OIDC client
+   sends no `code_challenge` (kanidm enforces PKCE for confidential
+   clients by default; without it the authorize step dies and the kanidm
+   UI shows the unrecoverable "InvalidState" page — see the pod log
+   under the Operation ID).
+2. **scopeMap (mandatory)** — a client with *zero* scopeMap entries
+   admits *no one* (`available_scopes` is the union over the user's
+   groups; empty set → every authorize is AccessDenied). Map the app's
+   requested scopes to the base group — always include `openid`, add
+   `groups` only when the app consumes the groups claim:
+   `scopeMap: [{group: <app>-users, scopes: [openid, profile, email]}]`.
+3. **Groups — two variants**:
+   - *Single access level*: one CLI-managed `<app>-users` group — **no
+     `members` field** in the CR (so kaniop never touches it; see the
+     warning above). Grant: `kanidm group add-members <app>-users <user>`.
+   - *Multiple permission levels*: the base `<app>-users` **with** a
+     kaniop-managed `members:` listing **only the role-group names**
+     (never human names — the ~60s set-equality reconcile wipes them),
+     plus one CLI-managed `<app>-<role>` group per tier, **no**
+     `members` field (e.g. `<app>-viewer` as the default tier,
+     `<app>-admin` for admins). Grant: `kanidm group add-members
+     <app>-<role> <user>` — transitive nesting into `<app>-users` via
+     kaniop's group-in-group support passes the scopeMap gate; the role
+     is computed app-side from the groups-claim SPNs
+     (`<role>@<kanidm domain>`, case-sensitive where the app matches
+     exact strings). `grafana` (viewers/editors/admins nested into
+     `grafana-users`) and `jellyfin` (viewers/admins into
+     `jellyfin-users`) are the live examples.
+4. **Credentials** — kaniop emits `<client-name>-kanidm-oauth2-credentials`
+   (keys `CLIENT_ID`/`CLIENT_SECRET`, uppercase) in the app's namespace.
+   Apps consuming it via **HR-level `valuesFrom`** need a placeholder
+   Secret in `kubernetes/clusters/test/supply/kaniop-credentials.yaml`
+   (the flate `--supply` fixture); env `secretKeyRef` or URN strings in
+   chart values are invisible to flate and need no entry.
+5. **Verify** — `kubectl get kanidmoauth2client kanidmgroup -n <ns>`
+   (READY), the credentials secret exists, then watch the kanidm pod
+   log for the first authorize (a `No PKCE code challenge` line means
+   the opt-out from step 1 is missing), and confirm a granted user
+   logs in while an ungranted one gets the kanidm AccessDenied page
+   (gate working) — plus the app-side checks from the pre-flight list
+   (ES256 pin, user-table keying).
+
 ## User management without GitOps
 
 Users never need git access. You keep the CLI (laptop), talking HTTPS
