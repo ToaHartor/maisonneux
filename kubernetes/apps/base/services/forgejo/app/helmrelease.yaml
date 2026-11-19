@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: forgejo
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the forgejo-kanidm-oauth2-credentials secret in the
+    # services namespace. The authentik forgejo-oidc application stays
+    # deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: forgejo
@@ -17,13 +22,15 @@ spec:
     remediation:
       retries: 3
   valuesFrom:
+    # Kaniop's per-client credentials secret (uppercase keys, unlike
+    # the authentik-era secret's camelCase ones).
     - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: clientID
+      name: ${APP}-kanidm-oauth2-credentials
+      valuesKey: CLIENT_ID
       targetPath: gitea.oauth[0].key
     - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: clientSecret
+      name: ${APP}-kanidm-oauth2-credentials
+      valuesKey: CLIENT_SECRET
       targetPath: gitea.oauth[0].secret
   postRenderers:
     - kustomize:
@@ -34,7 +41,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -158,7 +165,7 @@ spec:
     deployment:
       annotations:
         # Reload pod on secret/cm change. As we use external secrets with valuesfrom (so not mounted in the deployment), we need to tell which resources to watch
-        secret.reloader.stakater.com/reload: "${S3_USER}-garage,${PSQL_DB_USER}-db-creds,${APP}-oidc-authentik-application,forgejo-renovate-token"
+        secret.reloader.stakater.com/reload: "${S3_USER}-garage,${PSQL_DB_USER}-db-creds,${APP}-kanidm-oauth2-credentials,forgejo-renovate-token"
         homelab/use-local-dns: ${quote}${patch_dns:=false}${quote}
       env:
         # Runner
@@ -298,20 +305,24 @@ spec:
           ENABLE_OPENID_SIGNUP: false
 
         oauth2_client:
-          OPENID_CONNECT_SCOPES: email profile forgejo
+          # Kanidm-era scopes: "openid" is requested (goth's fetch
+          # needs the id_token), and the authentik-era "forgejo" claim
+          # scope is gone - the forgejo claim now comes from the
+          # kanidm claimMap (see app/oauth2-client.yaml).
+          OPENID_CONNECT_SCOPES: openid email profile
           ENABLE_AUTO_REGISTRATION: true
           UPDATE_AVATAR: true
           ACCOUNT_LINKING: auto
 
       oauth:
-        - name: "Authentik"
+        - name: "Kanidm"
           provider: "openidConnect"
-          # Existing secret contains key: as accessKey and secret: as secretKey
-          # existingSecret: gitea-oauth-secret
-          # key:  # Filled by fluxcd
-          # secret:   # Filled by fluxcd
-          iconUrl: https://idm.${main_domain_websecure}/static/dist/assets/icons/icon.png
-          autoDiscoverUrl: "https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration"
+          # Per-client discovery document (kaniop quirk: discovery is
+          # per-client, not the base URL). The claim fields below are
+          # unchanged - the "forgejo" claim is now produced by the
+          # kanidm claimMap (app/oauth2-client.yaml) instead of the
+          # authentik scope-mapping expression.
+          autoDiscoverUrl: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/.well-known/openid-configuration/oauth2/openid/${APP}"
           requiredClaimName: forgejo
           groupClaimName: forgejo
           adminGroup: admin

@@ -7,5 +7,6 @@ resources:
   - pvc.yaml
   - externalsecrets.yaml
   - app-entitlements.yaml
+  - oauth2-client.yaml
   - ocirepository.yaml
   - helmrelease.yaml

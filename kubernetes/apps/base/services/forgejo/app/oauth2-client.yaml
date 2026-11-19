@@ -1,0 +1,122 @@
+---
+# The OAuth2 client for the Forgejo (Gitea) web UI's own OIDC login
+# (kanidm IdP). Forgejo is a native-OIDC app: the gitea.oauth[0] entry in
+# the HelmRelease points its goth-based openidConnect provider at this
+# client. No traefik gate: access is enforced at the IdP by the scopeMap
+# below (the forgejo-users base group admits the login; the role groups
+# nested into it drive the forgejo claim values).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the forgejo-kanidm-oauth2-credentials
+# secret in THIS namespace (services) - the HelmRelease's valuesFrom
+# consumes it from here.
+#
+# Role model (kanidm claimMap -> gitea claims, verified in the gitea
+# 1.24 source + the kanidm claimMap merge):
+#   forgejo-users    (gate)  -> claim forgejo: "user"   (everyone admitted)
+#   forgejo-admins   (grant) -> claim forgejo: "admin"  (gitea adminGroup)
+#   forgejo-restricted (grant) -> claim forgejo: "restricted"
+# gitea treats the groupClaimName value as a SET: a member of
+# forgejo-users + forgejo-admins receives ["user","admin"] (array
+# join) and the adminGroup membership test still matches. Every login
+# re-syncs is_admin/is_restricted from the claim, so CLI grants apply
+# on the user's next sign-in.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: forgejo
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Forgejo
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # goth (gitea's OIDC library, providers/openidConnect) has no PKCE
+  # support - opt the confidential client out of kanidm's enforced-PKCE
+  # default (the secure alternative would be a gitea/gith upgrade, out
+  # of scope here).
+  allowInsecureClientDisablePkce: true
+  # The callback gitea registers per provider name: /user/oauth2/<name>/callback
+  # (case-sensitive; the provider is named "Kanidm" in the HelmRelease).
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/user/oauth2/Kanidm/callback
+  # Login gate at the IdP: kanidm intersects the requested scopes with
+  # the scope maps of the groups the user is (transitively) a member of,
+  # and denies the authorize step when they don't cover them (verified
+  # in 1.11.2, process_requested_scopes_for_identity). The scope list is
+  # what gitea requests (OPENID_CONNECT_SCOPES: "openid email profile" -
+  # the authentik-era "forgejo" scope was an authentik claim scope and
+  # does not exist in kanidm; the claim now comes from the claimMap).
+  scopeMap:
+    - group: forgejo-users
+      scopes:
+        - openid
+        - email
+        - profile
+  # Custom claim for gitea's role mapping (requiredClaimName +
+  # groupClaimName "forgejo"). One entry per claim, one valuesMap row
+  # per group; kanidm merges the values across the groups a user
+  # belongs to (array join by default), which gitea's set-membership
+  # test (adminGroup/restrictedGroup) consumes as-is.
+  claimMap:
+    - name: forgejo
+      valuesMap:
+        - group: forgejo-users
+          values:
+            - user
+        - group: forgejo-admins
+          values:
+            - admin
+        - group: forgejo-restricted
+          values:
+            - restricted
+---
+# Base-access group for the Forgejo login (the scopeMap on the client
+# above admits only its members, transitively). Kaniop-managed: members
+# is the exact nesting list [forgejo-admins, forgejo-restricted] - CLI
+# grants on either nested group transitively satisfy the gate, direct
+# human adds here would be wiped by the reconciler.
+#   forgejo-admins     : forgejo admins (adminGroup "admin")
+#   forgejo-restricted : restricted users (restrictedGroup "restricted")
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: forgejo-users
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "Forgejo base-access group (CLI-managed, admin-only app)"
+  members:
+    - forgejo-admins
+    - forgejo-restricted
+---
+# Grant group: members become forgejo admins (claim forgejo:"admin").
+# No members field: CLI-managed - kanidm group add-members forgejo-admins <user>.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: forgejo-admins
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "Forgejo admins (CLI-managed membership)"
+---
+# Grant group: members become restricted forgejo users (claim
+# forgejo:"restricted"). No members field: CLI-managed -
+# kanidm group add-members forgejo-restricted <user>.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: forgejo-restricted
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "Forgejo restricted users (CLI-managed membership)"
