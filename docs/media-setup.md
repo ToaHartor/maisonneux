@@ -62,15 +62,13 @@ With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
 - Roles :
 
 ```text
-jellyfin-viewers@<kanidm domain>
-jellyfin-admins@<kanidm domain>
 media-viewers@<kanidm domain>
 ```
 
 - Admin Roles :
 
 ```text
-jellyfin-admins@<kanidm domain>
+media-admins@<kanidm domain>
 ```
 
 - **Inside the provider settings** (per-provider, not global): tick
@@ -97,9 +95,11 @@ groups
 
 - Scheme override : `https`
 
-Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. Viewer access : `kanidm group add-members jellyfin-viewers <name>` or the shared viewer tier `kanidm group add-members media-viewers <name>` ; admin access : `kanidm group add-members jellyfin-admins <name>` or `kanidm group add-members media-admins <name>` - these two admin tiers are fully equivalent, and jellyfin-admins are always media-admins (invariant enforced by the two one-time nests `kanidm group add-members jellyfin-admins media-admins` and `kanidm group add-members media-admins jellyfin-admins`), so granting either one gives the full-stack admin : jellyfin with the admin role AND the whole *arr/downloader stack. Any of these memberships opens the login - the client's scope map lists them, one entry per group, flat model with no base group.
+Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. The two media-wide groups are the only media roles (the per-app `jellyfin-viewers` / `jellyfin-admins` tiers were dropped, and kaniop deletes the live groups). Viewer access : `kanidm group add-members media-viewers <name>` ; admin access : `kanidm group add-members media-admins <name>` - the full-stack admin : jellyfin with the admin role AND the whole *arr/downloader stack. Any of these memberships opens the login - the client's scope map lists them, one entry per group, flat model with no base group.
 
-Note the split of duties : the login itself is gated at the IdP by the client's scope map - only members of `jellyfin-viewers` / `jellyfin-admins` / `media-viewers` (directly, or `media-admins` via the nest) can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
+Migration (one-time, same UI pass as re-pointing the role values above) : capture the old tier memberships before the push (`kanidm group list-members jellyfin-viewers`, `kanidm group list-members jellyfin-admins`), then grant the equivalent media-wide tier afterwards (`media-viewers` for the viewers, `media-admins` for the admins). Also re-point the folder-mapping roles : the role-based folder access maps are keyed on the role values (the SPNs), so the old `jellyfin-viewers@` / `jellyfin-admins@` mappings never match once the groups are gone - recreate them under `media-viewers@` / `media-admins@`.
+
+Note the split of duties : the login itself is gated at the IdP by the client's scope map - only members of `media-viewers` / `media-admins` can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
 
 Existing accounts : kanidm issues a new `sub` per person, so the plugin cannot reuse the authentik-era SSO link on the first Kanidm login. Non-admins re-attach automatically by username match (kanidm's `preferred_username`); admin accounts are never auto-linked and must be linked manually from the user's settings, or they land on a fresh account. Watch state (playback progress, favorites) lives on the account - link before relying on it.
 

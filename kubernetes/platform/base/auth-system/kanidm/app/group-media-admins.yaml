@@ -1,33 +1,29 @@
 ---
 # Admin-tier grant group for the media stack: one membership here
 # opens every media forward-auth gate (the 7 *arr/downloader apps),
-# plus the jellyfin admin tier.
+# plus the jellyfin admin role.
 #
 # How it works (flat model): each media gate (client scopeMap +
 # middleware assertClaims) references THIS group directly - no per-app
 # gate group. The OIDC `groups` claim carries the media-admins SPN,
 # the gate's assertClaims matches it, and the app opens.
 #
-# Jellyfin admin tier: the two admin tiers are fully equivalent, and
-# jellyfin-admins are ALWAYS media-admins (invariant, enforced
-# mechanically by two one-time CLI nests):
-#   kanidm group add-members jellyfin-admins media-admins
-#   kanidm group add-members media-admins jellyfin-admins
-# A member of EITHER group carries the other group's SPN
-# transitively: the jellyfin-admins SPN opens the jellyfin login gate
-# (its scopeMap entry) and matches the jellyfin-sso plugin's Admin
-# Roles; the media-admins SPN matches the 7 gate assertClaims. So
-# granting either tier is a full-stack admin grant - never grant
-# jellyfin-admins without expecting media-admins access to come
-# along.
+# Jellyfin admin role: the jellyfin client's scopeMap also carries an
+# entry for this group (the login gate), and the jellyfin-sso plugin's
+# Admin Roles setting matches the media-admins@ SPN (one-time UI
+# step, PVC-stored mapping). So a member gets the full stack: jellyfin
+# with the admin role AND all 7 *arr/downloader gates.
 #
 # Grant the admin tier:  kanidm group add-members media-admins <user>
 #
 # History: this group was `media-suite` under the media-suite-only
 # model (commit fafe88f1). Decision 2026-11-19 (supersedes it): the
 # media grant model is two-tier - the full-stack group was renamed to
-# media-admins and a viewer tier, media-viewers, was added (jellyfin
-# access now, seerr when it is gated).
+# media-admins and a viewer tier, media-viewers, was added. The
+# per-app jellyfin-viewers / jellyfin-admins tier groups were then
+# dropped entirely: the media-wide groups are the only media roles
+# (commit 9509c45a noted the two admin tiers equivalent via nests,
+# which this collapse makes moot - one admin group, no nests).
 #
 # Membership is intentionally NOT kaniop-managed (no `members` here):
 # day-to-day staffing happens out-of-band with the kanidm CLI.
@@ -38,4 +34,4 @@ metadata:
 spec:
   kanidmRef:
     name: kanidm
-  description: "Media admin-tier grant group - opens the 7 *arr/downloader gates and the jellyfin admin tier (CLI-managed)"
+  description: "Media admin-tier grant group - opens the 7 *arr/downloader gates and jellyfin with the admin role (CLI-managed)"

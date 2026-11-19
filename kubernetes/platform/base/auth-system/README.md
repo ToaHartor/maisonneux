@@ -40,22 +40,23 @@ constraints pin each middleware next to its client:
   was never merged upstream).
 
 The media stack has a two-tier grant model (flat model, decision
-2026-11-19):
+2026-11-19). The two media-wide groups are the ONLY media roles -
+the per-app `jellyfin-viewers` / `jellyfin-admins` tier groups were
+dropped (they briefly existed as jellyfin's own tiers, equivalent to
+the media-wide groups via one-time CLI nests; the collapse makes the
+nests moot):
 
 - `media-admins` is the admin-tier group: every *arr/downloader gate
   - the client's scopeMap and the middleware's `assertClaims` -
-  references it directly, so one membership opens all 7. The
-  jellyfin admin tier is fully equivalent to it, and
-  **jellyfin-admins are always media-admins** (invariant, enforced
-  mechanically by two one-time CLI nests: `kanidm group add-members
-  jellyfin-admins media-admins` AND `kanidm group add-members
-  media-admins jellyfin-admins`). A member of either group carries
-  the other's SPN transitively - so granting either tier is a
-  full-stack admin grant: jellyfin login with the admin role AND all
-  7 *arr/downloader gates. (The old per-app `<app>-users` gate
-  groups are gone: kaniop-managed, so CLI human grants into them
-  were wiped on reconcile - the direct reference is the only grant
-  path that ever worked.)
+  references it directly, so one membership opens all 7, AND the
+  jellyfin admin role: the jellyfin client's scopeMap carries an
+  entry for it too (the login gate), and the jellyfin-sso plugin's
+  Admin Roles setting matches its SPN (one-time UI step, PVC-stored
+  mapping). One grant = the full stack: jellyfin with the admin
+  role AND all 7 *arr/downloader gates. (The old per-app `<app>-users`
+  gate groups are gone: kaniop-managed, so CLI human grants into
+  them were wiped on reconcile - the direct reference is the only
+  grant path that ever worked.)
 - `media-viewers` is the viewer-tier group: the jellyfin client's
   scopeMap lists it (the login gate) and the jellyfin-sso plugin's
   Roles setting matches its SPN (one-time UI step - the plugin
@@ -64,9 +65,9 @@ The media stack has a two-tier grant model (flat model, decision
 
 Per-app granularity for the 7 *arr/downloader apps is intentionally
 NOT provided: `media-admins` grants the whole stack, by design. The
-old escape hatch (nest a new CLI group into `media-suite`) dies with
-the rename; per-app access is only available where a tier group
-exists (jellyfin's `jellyfin-viewers`/`jellyfin-admins`).
+old escape hatch (nest a new CLI group into `media-suite`) died with
+the rename; jellyfin per-app tiers are gone with the collapse to the
+media-wide groups.
 
 ## Admin bootstrap
 
@@ -98,10 +99,10 @@ You do not create the admin account; kaniop does:
 
 | Group | Managed by | Add members how |
 |---|---|---|
-| `media-admins` (all 7 *arr/downloader media gates; equivalent to `jellyfin-admins` - jellyfin-admins are always media-admins, via the two CLI nests) | **CLI** (no `members` in the CR) | `kanidm group add-members media-admins <user>` - permanent, kaniop never touches it |
+| `media-admins` (all 7 *arr/downloader media gates + jellyfin admin role, via the jellyfin client's scopeMap entry) | **CLI** (no `members` in the CR) | `kanidm group add-members media-admins <user>` - permanent, kaniop never touches it |
 | `media-viewers` (jellyfin login gate + viewer role; seerr when gated) | **CLI** (no `members` in the CR) | `kanidm group add-members media-viewers <user>` - the jellyfin-sso plugin's Roles list must carry the `media-viewers@` SPN (one-time UI step) |
 | `open-tools` (cyberchef + bentopdf gates) | **CLI** (no `members` in the CR) | `kanidm group add-members open-tools <user>` - grant for EVERY new kanidm person at onboarding (open-apps model: every kanidm user may use them; kanidm has no all-users scope grant, so "everyone" is expressed as "everyone in this group") |
-| per-tier grant groups (`grafana-viewers/-admins/-editors`, `jellyfin-viewers/-admins`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
+| per-tier grant groups (`grafana-viewers/-admins/-editors`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
 | single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
 
 **The tree declares no kaniop-managed group at all** (the flat model,
@@ -172,11 +173,12 @@ only admits or denies.
      admins), `forgejo` (users/admins/restricted, plus a claimMap
      value per tier). A shared grant group can back many apps:
      `media-admins` (admin tier - the 7 *arr/downloader gate
-     scopeMaps/assertClaims, equivalent to `jellyfin-admins` via the
-     two CLI nests), `media-viewers` (viewer tier - the jellyfin
-     scopeMap entry + plugin Roles, seerr when it is gated),
-     and `open-tools` is referenced by the cyberchef + bentopdf gates
-     (open-apps model: granted to every kanidm user at onboarding).
+     scopeMaps/assertClaims plus the jellyfin admin role via the
+     jellyfin client's scopeMap entry), `media-viewers` (viewer
+     tier - the jellyfin scopeMap entry + plugin Roles, seerr when
+     it is gated), and `open-tools` is referenced by the cyberchef
+     + bentopdf gates (open-apps model: granted to every kanidm user
+     at onboarding).
 4. **Credentials** — kaniop emits `<client-name>-kanidm-oauth2-credentials`
    (keys `CLIENT_ID`/`CLIENT_SECRET`, uppercase) in the app's namespace.
    Apps consuming it via **HR-level `valuesFrom`** need a placeholder

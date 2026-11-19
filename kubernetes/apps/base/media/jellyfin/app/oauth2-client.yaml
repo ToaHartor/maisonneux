@@ -15,22 +15,20 @@
 # is (transitively) a member of, and denies the authorize request when
 # they don't cover them - with NO scopeMap at all, available scopes
 # are empty and every request is denied (verified in 1.11.2,
-# process_requested_scopes_for_identity). So the groups with scopeMap
-# entries in this file are the login gate, one entry each (flat
-# model, no kaniop-managed base group):
-#   - jellyfin-viewers / jellyfin-admins: this app's CLI role groups
-#     (declared below), feeding the plugin's role / admin-role
-#     mapping via the `groups` claim (the plugin matches the
-#     jellyfin-viewers@ / jellyfin-admins@ SPNs).
-#   - media-viewers: the shared viewer-tier role group (auth-system
-#     tree, group-media-viewers.yaml) - membership opens this login
-#     gate too, and its SPN is added to the plugin's Roles list
-#     (one-time UI step) so viewers get the viewer role.
-# The media-admins group (the *arr/downloader stack admin tier,
-# auth-system tree) is NOT a scopeMap entry here: it reaches this
-# gate transitively, nested into jellyfin-admins by a one-time CLI
-# step (kanidm group add-members jellyfin-admins media-admins), so a
-# media-admins member logs in with the jellyfin admin role.
+# process_requested_scopes_for_identity). The login gate is the two
+# shared media role groups (auth-system tree), one scopeMap entry
+# each (flat model, no per-app tier groups - the old jellyfin-viewers
+# / jellyfin-admins groups were dropped in favour of these):
+#   - media-viewers: the viewer tier (group-media-viewers.yaml) -
+#     membership opens this login gate; the plugin's Roles setting
+#     carries the media-viewers@ SPN so members get the viewer role
+#     (one-time UI step, PVC-stored mapping).
+#   - media-admins: the admin tier (group-media-admins.yaml) -
+#     membership opens this login gate with the admin role (the
+#     plugin's Admin Roles setting carries the media-admins@ SPN),
+#     AND all 7 *arr/downloader forward-auth gates.
+# seerr will join the media-viewers gate the same way once it has a
+# forward-auth middleware.
 #
 # This client belongs to this app's tree on purpose: kaniop emits the
 # CLIENT_ID/CLIENT_SECRET into the jellyfin-kanidm-oauth2-credentials
@@ -57,78 +55,26 @@ spec:
   # Phase 5.
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/sso/OID/redirect/Kanidm
-  # Login gate at the IdP, one entry per role group: kanidm unions the
-  # scope maps of every group the user is (transitively) a member of,
-  # and denies the authorize step when the requested scopes aren't
-  # covered. Only members of jellyfin-viewers, jellyfin-admins or the
-  # shared media-viewers role group can complete the login; everyone
-  # else gets an Access Denied there. (media-admins members are in
-  # transitively via the CLI nest into jellyfin-admins.)
+  # Login gate at the IdP, one entry per shared media role group:
+  # kanidm unions the scope maps of every group the user is
+  # (transitively) a member of, and denies the authorize step when the
+  # requested scopes aren't covered. Only members of media-viewers or
+  # media-admins can complete the login; everyone else gets an Access
+  # Denied there.
   # openid must be listed or the entire flow is denied for everyone.
-  # Flat model: no kaniop-managed base group - its members list is
-  # reconciled to spec.members, so it could never hold CLI human
-  # grants; kaniop owns the group OBJECTS, the CLI owns membership.
+  # Flat model: the role groups live in the auth-system tree and carry
+  # no `members` field - kaniop owns the group objects, the CLI owns
+  # all membership.
   scopeMap:
-    - group: jellyfin-viewers
-      scopes:
-        - openid
-        - profile
-        - email
-        - groups
-    - group: jellyfin-admins
-      scopes:
-        - openid
-        - profile
-        - email
-        - groups
-    # Shared viewer-tier role group (auth-system tree, like media-
-    # admins): membership opens this login gate; the plugin's Roles
-    # setting carries the media-viewers@ SPN so members get the
-    # viewer role (one-time UI step, PVC-stored mapping).
     - group: media-viewers
       scopes:
         - openid
         - profile
         - email
         - groups
----
-# Viewer-role group: the day-to-day grant group for basic jellyfin
-# access. Adding a person here opens the login (scopeMap entry above)
-# and puts the jellyfin-viewers SPN in their `groups` claim (the
-# plugin's role / folder-mapping match value). No `members` field:
-# CLI-managed membership - kanidm group add-members jellyfin-viewers
-# <user> - kaniop owns the group object, never its membership.
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: jellyfin-viewers
-spec:
-  kanidmRef:
-    # Cross-namespace: the Kanidm instance lives in auth-system.
-    name: kanidm
-    namespace: auth-system
-  description: "Jellyfin viewer-role grant group (CLI-managed membership)"
----
-# Admin-role group for the jellyfin-sso plugin's admin-role mapping
-# (the Admin Roles setting matches the SPN
-# jellyfin-admins@<kanidm domain> in the `groups` claim). No
-# `members` field: CLI-managed membership, like jellyfin-viewers.
-#
-# The media stack's admin tier and this group are fully equivalent -
-# invariant: jellyfin-admins are ALWAYS media-admins, enforced by two
-# one-time CLI nests:
-#   kanidm group add-members jellyfin-admins media-admins
-#   kanidm group add-members media-admins jellyfin-admins
-# so a member of either group carries the other's SPN transitively:
-# a media-admins member gets the full jellyfin admin role here, and
-# a jellyfin-admins member gets the 7 *arr/downloader gates.
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: jellyfin-admins
-spec:
-  kanidmRef:
-    # Cross-namespace: the Kanidm instance lives in auth-system.
-    name: kanidm
-    namespace: auth-system
-  description: "Jellyfin admin-role grant group (CLI-managed membership)"
+    - group: media-admins
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
