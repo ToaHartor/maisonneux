@@ -472,7 +472,12 @@ OIDC applications. The authentik `proxy-application` components +
     application/o/onyx/.well-known/openid-configuration
     (issuer URL is in the secret's issuerURL key),
     legacy_callback: true (redirect stays /auth/oidc/callback);
-    or drop to the password auth mode instead.
+    or drop to the password auth mode instead. DECISION (2026-11-19,
+    see docs/decisions/2026-11-19-onyx-kanidm-cutover-hold.md): onyx
+    stays on authentik until an onyx version ships a fixed
+    httpx-oauth, onyx is ditched, or it moves to password-only auth -
+    so the Phase 5 authentik teardown is blocked by onyx; the kanidm
+    client + onyx-users group stay deployed but dormant.
   - **karakeep** (`services`) and **papra** (`services`): keying is
     safe — both are better-auth based with email-based account
     linking enabled (allowDangerousEmailAccountLinking / the global
