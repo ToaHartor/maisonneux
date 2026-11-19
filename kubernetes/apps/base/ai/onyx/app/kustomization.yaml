@@ -7,7 +7,6 @@ resources:
   - externalsecrets.yaml
   - ro-db-secret.yaml
   - ocirepository.yaml
-  - oauth2-client.yaml
   - helmrelease.yaml
   - sandbox-netpol.yaml
   - dashboards.yaml

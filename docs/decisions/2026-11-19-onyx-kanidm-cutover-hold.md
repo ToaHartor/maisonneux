@@ -2,9 +2,10 @@
 
 - **Status**: accepted
 - **Date**: 2026-11-19
-- **Applies to**: `kubernetes/apps/base/ai/onyx/` (sso_provider row, the
-  deployed `onyx` KanidmOAuth2Client + `onyx-users` KanidmGroup), the
-  Phase 5 authentik teardown
+- **Applies to**: `kubernetes/apps/base/ai/onyx/` (sso_provider row), the
+  Phase 5 authentik teardown. (The `onyx` KanidmOAuth2Client +
+  `onyx-users` KanidmGroup were deployed for this cutover and
+  REMOVED from the tree on 2026-11-19 - see the addendum.)
 - **Related commits**: `fbf6acae` (GitOps cutover), `8f442029`
   (Brittle-bits KNOWN BLOCKER entry)
 - **Vault decision note**: `04 - Agents/decisions/2026-11/2026-11-19-onyx-kanidm-cutover-hold.md`
@@ -54,8 +55,11 @@ application (still deployed, release `ai/onyx-oidc`):
   (secret's `issuerURL` key)
 - `legacy_callback: true` (callback stays `/auth/oidc/callback`)
 
-The kanidm client + `onyx-users` group stay deployed but dormant —
-the cutover is parked, not reverted.
+The kanidm client + `onyx-users` group were removed from the tree
+on 2026-11-19 (addendum below) — the cutover is parked and the
+kanidm-side objects no longer exist; onyx's HelmRelease and
+`OPENID_CONFIG_URL` env are back on the authentik application, so
+nothing references the kaniop credentials secret.
 
 **Revisit only when:**
 
@@ -72,10 +76,30 @@ the cutover is parked, not reverted.
   application (and authentik itself) must stay up until a trigger
   above fires.
 - One-time cutover steps that still apply when we re-attempt (see
-  Brittle bits): `kanidm group add-members onyx-users <user>`, the
-  first-login flow, and the per-user `oauth_account` sub patch
+  Brittle bits): recreate the `onyx` KanidmOAuth2Client +
+  `onyx-users` group (Phase 4 recipe in the auth-system README),
+  re-point the HR at the kaniop credentials secret, then
+  `kanidm group add-members onyx-users <user>`, the first-login
+  flow, and the per-user `oauth_account` sub patch
   (onyx keys SSO rows on the sub, email auto-linking hardcoded off).
 - Optional upstream nudge: comment on / reopen
   [httpx-oauth#346](https://github.com/frankie567/httpx-oauth/issues/346)
   ("still crashing in 0.17.0, kanidm users blocked") — highest-leverage
   way to get it fixed without local hotpatching.
+
+## Addendum (2026-11-19): kanidm-side objects removed
+
+Onyx is not used in the meantime, so the parked kanidm objects were
+removed rather than kept dormant:
+
+- `kubernetes/apps/base/ai/onyx/app/oauth2-client.yaml` deleted
+  (the `onyx` KanidmOAuth2Client + `onyx-users` KanidmGroup CRs;
+  kaniop deletes both live objects on the next reconcile).
+- The onyx HelmRelease re-pointed at the authentik application
+  secret (`${APP}-oidc-authentik-application`, `clientID`/
+  `clientSecret` keys), `OPENID_CONFIG_URL` back on the authentik
+  per-app discovery URL, and `OIDC_PKCE_ENABLED` dropped — the
+  env matches the live authentik `sso_provider` row.
+- No functional change for onyx: it stays on authentik exactly as
+  before. The revisit triggers above are unchanged; a re-attempt
+  recreates the client + group first.

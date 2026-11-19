@@ -7,12 +7,7 @@ metadata:
 spec:
   releaseName: *app
   dependsOn:
-    # The OIDC credentials are emitted by kaniop (the kanidm IdP
-    # operator) as the onyx-kanidm-oauth2-credentials secret in the ai
-    # namespace. The authentik onyx-oidc application stays deployed but
-    # dormant until the Phase 5 cleanup.
-    - name: kaniop
-      namespace: auth-system
+    - name: ${APP}-oidc
   chartRef:
     kind: OCIRepository
     name: *app
@@ -391,14 +386,14 @@ spec:
           S3_AWS_SECRET_ACCESS_KEY: secretKey
       oauth:
         enabled: true
-        # kaniop emits the kanidm client credentials (the onyx
-        # KanidmOAuth2Client in this tree) as the
-        # onyx-kanidm-oauth2-credentials secret in this namespace;
-        # the key names are uppercase, unlike the authentik-era secret.
-        existingSecret: "onyx-kanidm-oauth2-credentials"
+        # onyx stays on authentik (the kanidm cutover is held -
+        # see docs/decisions/2026-11-19-onyx-kanidm-cutover-hold.md),
+        # so the credentials are the authentik application secret
+        # (keys are camelCase, unlike kaniop's uppercase ones).
+        existingSecret: "${APP}-oidc-authentik-application"
         secretKeys:
-          OAUTH_CLIENT_ID: CLIENT_ID
-          OAUTH_CLIENT_SECRET: CLIENT_SECRET
+          OAUTH_CLIENT_ID: clientID
+          OAUTH_CLIENT_SECRET: clientSecret
       opensearch:
         enabled: true
         existingSecret: "${SECRET_CREDS_NAME}"
@@ -450,19 +445,12 @@ spec:
       DEFAULT_USER_FILE_MAX_UPLOAD_SIZE_MB: "500" # 500MB
       # Auth
       AUTH_TYPE: "oidc"
-      # Per-client discovery document on kanidm. The onyx backend fetches
-      # this URL as the discovery document itself (httpx-oauth OpenID,
-      # no .well-known suffix appended), and its issuer-ownership check
-      # requires the URL's path to live under the per-client issuer
-      # (/oauth2/openid/onyx) - so the alias form with the suffix, not
-      # the /.well-known/... standard form, is the one that passes.
-      OPENID_CONFIG_URL: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}/.well-known/openid-configuration
+      # Per-application discovery document on authentik (the kanidm
+      # cutover is held - see docs/decisions/2026-11-19-onyx-kanidm-cutover-hold.md).
+      # The env only seeds an empty sso_provider row; the live row is
+      # the source of truth, editable in the onyx admin UI.
+      OPENID_CONFIG_URL: https://idm.${main_domain_websecure}/application/o/${APP}/.well-known/openid-configuration
       REQUIRE_EMAIL_VERIFICATION: "false"
-      # The backend sends no code_challenge by default (off for legacy
-      # deployments); opt in so the S256 challenge satisfies kanidm's
-      # enforced-PKCE default instead of opting the kanidm client out
-      # of PKCE.
-      OIDC_PKCE_ENABLED: "true"
       # TRACK_EXTERNAL_IDP_EXPIRY:
       OIDC_SCOPE_OVERRIDE: "openid,profile,email,email_verified,offline_access"
       # External AI models

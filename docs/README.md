@@ -41,7 +41,7 @@ referenced from the record. File name: `YYYY-MM-DD-<topic>.md`.
 | `2026-10-27-flate-ci-wait-for-0.7.0.md`                | flate CI: wait for upstream v0.7.0 (#1027 merged, release #970 open); no repo-side fix yet                                                                                                               |
 | `2026-10-27-psql-cluster-wal-replication-hardening.md` | psql-cluster: barman WAL compression bzip2→zstd, `max_slot_wal_keep_size` 128MB→1Gi, operator GUC-default gotcha (`wal_keep_size` re-injected at 512MB), soft anti-affinity kept (2+1 topology accepted) |
 | `2026-10-27-sonarr-v5-hold.md`                         | Sonarr: v5 bump (PR #666) held — v5-beta native OIDC is single-user (no groups claim); keep v4 + `External`/authentik-proxy admin-group auth                                                             |
-| `2026-11-19-onyx-kanidm-cutover-hold.md`                | onyx: authentik→kanidm cutover held — kanidm's discovery doc 500s httpx-oauth 0.15.1 (IndexError, upstream #346 closed unfixed); onyx stays on authentik; blocks the Phase 5 authentik teardown |
+| `2026-11-19-onyx-kanidm-cutover-hold.md`                | onyx: authentik→kanidm cutover held — kanidm's discovery doc 500s httpx-oauth 0.15.1 (IndexError, upstream #346 closed unfixed); onyx stays on authentik (its kanidm client was removed from the tree the same day, see addendum); blocks the Phase 5 authentik teardown |
 
 ## notes/
 

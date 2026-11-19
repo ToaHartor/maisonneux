@@ -103,7 +103,7 @@ You do not create the admin account; kaniop does:
 | `media-viewers` (jellyfin login gate + viewer role; seerr when gated) | **CLI** (no `members` in the CR) | `kanidm group add-members media-viewers <user>` - the jellyfin-sso plugin's Roles list must carry the `media-viewers@` SPN (one-time UI step) |
 | `open-tools` (cyberchef + bentopdf gates) | **CLI** (no `members` in the CR) | `kanidm group add-members open-tools <user>` - grant for EVERY new kanidm person at onboarding (open-apps model: every kanidm user may use them; kanidm has no all-users scope grant, so "everyone" is expressed as "everyone in this group") |
 | per-tier grant groups (`grafana-viewers/-admins/-editors`, `litellm-users/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
-| single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
+| single-tier `<app>-users` groups (`hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
 
 **The tree declares no kaniop-managed group at all** (the flat model,
 2026-11-19): every KanidmGroup in git carries no `members` field,
@@ -159,8 +159,8 @@ only admits or denies.
    nesting, no kaniop-managed groups; kaniop owns the group objects,
    the CLI owns membership):
    - *Single access level*: one `<app>-users` group; grant:
-     `kanidm group add-members <app>-users <user>` (the live example:
-     `onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`,
+     `kanidm group add-members <app>-users <user>` (the live examples:
+     `hermes`, `immich`, `karakeep`, `outline`, `papra`,
      `wakapi`).
    - *Multiple permission levels*: one `<app>-<tier>` group per tier,
      each with its own scopeMap entry (e.g. `<app>-viewers` as the
@@ -512,10 +512,9 @@ OIDC applications. The authentik `proxy-application` components +
     the credentials secret), then in the onyx admin UI point the
     provider at the kanidm discovery URL (alias form, see the
     endpoint map above) + the new client id/secret from the
-    onyx-kanidm-oauth2-credentials secret. The env vars that
-    still flow from GitOps: OIDC_PKCE_ENABLED (forces PKCE on
-    regardless of the row) and OIDC_SCOPE_OVERRIDE (only when the
-    row has no `scopes` key of its own). Do the flip while the old
+    onyx-kanidm-oauth2-credentials secret. The only env var that
+    still flows from GitOps into the row is OIDC_SCOPE_OVERRIDE
+    (applies only when the row has no `scopes` key of its own). Do the flip while the old
     login still works (authentik is up until the Phase 5 cleanup) and
     verify the kanidm login in a fresh incognito session - a failed
     flip is reversible from the still-live session. Out-of-band
@@ -558,11 +557,16 @@ OIDC applications. The authentik `proxy-application` components +
     (issuer URL is in the secret's issuerURL key),
     legacy_callback: true (redirect stays /auth/oidc/callback);
     or drop to the password auth mode instead. DECISION (2026-11-19,
-    see docs/decisions/2026-11-19-onyx-kanidm-cutover-hold.md): onyx
-    stays on authentik until an onyx version ships a fixed
-    httpx-oauth, onyx is ditched, or it moves to password-only auth -
-    so the Phase 5 authentik teardown is blocked by onyx; the kanidm
-    client + onyx-users group stay deployed but dormant.
+    see docs/decisions/2026-11-19-onyx-kanidm-cutover-hold.md):
+    onyx stays on authentik until an onyx version ships a fixed
+    httpx-oauth, onyx is ditched, or it moves to password-only
+    auth - so the Phase 5 authentik teardown is blocked by onyx.
+    The kanidm client + onyx-users group were REMOVED from the
+    tree on 2026-11-19 (onyx's HelmRelease and discovery env var
+    are back on the authentik application, so nothing references
+    the kaniop secret); retrying the cutover means recreating the
+    client + group (Phase 4 recipe above), re-pointing the HR at
+    the kaniop credentials, and flipping the sso_provider row.
   - **karakeep** (`services`) and **papra** (`services`): keying is
     safe — both are better-auth based with email-based account
     linking enabled (allowDangerousEmailAccountLinking / the global

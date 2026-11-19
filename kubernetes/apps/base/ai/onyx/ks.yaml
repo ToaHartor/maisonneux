@@ -20,10 +20,6 @@ spec:
   dependsOn:
     - name: llmkube
     - name: llmkube-resources
-    - name: kaniop
-      # The kanidm IdP operator that manages the onyx OAuth2 client
-      # (emits onyx-kanidm-oauth2-credentials into this namespace).
-      namespace: auth-system
   interval: 1h
   components:
     # relative to spec.path
@@ -65,7 +61,6 @@ spec:
       SECRET_CREDS_NAME: opensearch-admin-creds
       SECRET_CREDS_USER: admin
       # inherited variables
-      auth_subdomain: ${auth_subdomain}
       gpu_runtime_class: ${gpu_runtime_class}
       fastdata_storage: ${fastdata_storage}
       psql_cluster_name: ${psql_cluster_name}
