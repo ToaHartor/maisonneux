@@ -41,11 +41,11 @@ spec:
   # maps of every group the user is (transitively) a member of and
   # denies the authorize step when the requested scopes aren't covered
   # (verified in 1.11.2). One entry per role group - flat model, no
-  # kaniop-managed base group; only members of litellm-internal or
+  # kaniop-managed base group; only members of litellm-users or
   # litellm-admins can log in. litellm-admins drives the proxy_admin
   # role via the GENERIC_ROLE_MAPPINGS_* env + the groups claim.
   scopeMap:
-    - group: litellm-internal
+    - group: litellm-users
       scopes:
         - openid
         - profile
@@ -60,11 +60,11 @@ spec:
 ---
 # Default-role grant group: members get internal_user (the
 # GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE fallback). No members field:
-# CLI-managed - kanidm group add-members litellm-internal <user>.
+# CLI-managed - kanidm group add-members litellm-users <user>.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmGroup
 metadata:
-  name: litellm-internal
+  name: litellm-users
 spec:
   kanidmRef:
     name: kanidm

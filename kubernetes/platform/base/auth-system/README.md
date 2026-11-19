@@ -102,7 +102,7 @@ You do not create the admin account; kaniop does:
 | `media-admins` (all 7 *arr/downloader media gates + jellyfin admin role, via the jellyfin client's scopeMap entry) | **CLI** (no `members` in the CR) | `kanidm group add-members media-admins <user>` - permanent, kaniop never touches it |
 | `media-viewers` (jellyfin login gate + viewer role; seerr when gated) | **CLI** (no `members` in the CR) | `kanidm group add-members media-viewers <user>` - the jellyfin-sso plugin's Roles list must carry the `media-viewers@` SPN (one-time UI step) |
 | `open-tools` (cyberchef + bentopdf gates) | **CLI** (no `members` in the CR) | `kanidm group add-members open-tools <user>` - grant for EVERY new kanidm person at onboarding (open-apps model: every kanidm user may use them; kanidm has no all-users scope grant, so "everyone" is expressed as "everyone in this group") |
-| per-tier grant groups (`grafana-viewers/-admins/-editors`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
+| per-tier grant groups (`grafana-viewers/-admins/-editors`, `litellm-users/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
 | single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
 
 **The tree declares no kaniop-managed group at all** (the flat model,
