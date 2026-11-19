@@ -406,7 +406,7 @@ OIDC applications. The authentik `proxy-application` components +
     (WAKAPI_OIDC_ALLOW_SIGNUP=true). The client also needs
     allowInsecureClientDisablePkce (wakapi's authorize redirect
     sends no code challenge, same class as the outline fix).
-  - **onyx** (`ai`): two gotchas. First, SSO users are keyed
+  - **onyx** (`ai`): three gotchas. First, SSO users are keyed
     on the sub (`oauth_account.account_id`, the fastapi-users
     OAuthAccount row) with email auto-linking hardcoded off (a
     second-IdP-account-takeover guard), so a pre-cutover user's
@@ -448,7 +448,31 @@ OIDC applications. The authentik `proxy-application` components +
     `legacy_callback` must stay true so the callback remains
     /auth/oidc/callback (the new-style rows would use
     /api/auth/oidc/openid/callback, which the kanidm client did
-    not register).
+    not register). Third, KNOWN BLOCKER since the flip to
+    kanidm: every /auth/oidc/openid/authorize 500s. httpx-oauth
+    0.15.1 (pinned by onyx v5.1.1; the crash is still in
+    0.17.0 and on onyx main) filters the discovery doc's
+    revocation_endpoint_auth_methods_supported down to
+    client_secret_basic/client_secret_post and indexes [0] -
+    kanidm hardcodes that list to ["none"] next to a
+    revocation_endpoint, so the filter yields an empty list and
+    OpenID.__init__ raises IndexError (httpx_oauth/clients/
+    openid.py:97). Reported upstream as frankie567/httpx-oauth
+    issue #346 (a kanidm user, May 2026, identical traceback) -
+    closed without a code change; no onyx-side report, and
+    onyx still pins the unfixed version. A runtime sitecustomize
+    workaround was built and validated but intentionally NOT
+    shipped. Until upstream lands a fix: either wait for an
+    onyx version that ships a fixed httpx-oauth, or set the
+    row back to the authentik config (the onyx-oidc authentik
+    application is still deployed, release ai/onyx-oidc):
+    client_id/client_secret from the ai/onyx-oidc-authentik-
+    application secret (clientID/clientSecret keys),
+    openid_config_url = https://idm.<main_domain_websecure>/
+    application/o/onyx/.well-known/openid-configuration
+    (issuer URL is in the secret's issuerURL key),
+    legacy_callback: true (redirect stays /auth/oidc/callback);
+    or drop to the password auth mode instead.
   - **karakeep** (`services`) and **papra** (`services`): keying is
     safe — both are better-auth based with email-based account
     linking enabled (allowDangerousEmailAccountLinking / the global
