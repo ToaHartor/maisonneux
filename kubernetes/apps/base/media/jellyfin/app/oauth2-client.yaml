@@ -114,11 +114,14 @@ spec:
 # jellyfin-admins@<kanidm domain> in the `groups` claim). No
 # `members` field: CLI-managed membership, like jellyfin-viewers.
 #
-# The media stack's admin tier nests in here: one-time
+# The media stack's admin tier and this group are fully equivalent -
+# invariant: jellyfin-admins are ALWAYS media-admins, enforced by two
+# one-time CLI nests:
 #   kanidm group add-members jellyfin-admins media-admins
-# so a media-admins member (the *arr/downloader stack grant, see the
-# auth-system tree) carries the jellyfin-admins SPN transitively and
-# gets the full jellyfin admin role.
+#   kanidm group add-members media-admins jellyfin-admins
+# so a member of either group carries the other's SPN transitively:
+# a media-admins member gets the full jellyfin admin role here, and
+# a jellyfin-admins member gets the 7 *arr/downloader gates.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmGroup
 metadata:

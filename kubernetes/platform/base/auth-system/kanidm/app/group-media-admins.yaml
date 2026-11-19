@@ -8,12 +8,18 @@
 # gate group. The OIDC `groups` claim carries the media-admins SPN,
 # the gate's assertClaims matches it, and the app opens.
 #
-# Jellyfin admin tier: media-admins is nested into jellyfin-admins by
-# a one-time CLI step (kanidm group add-members jellyfin-admins
-# media-admins). Members then carry the jellyfin-admins SPN
-# transitively, which opens the jellyfin login gate (its scopeMap
-# entry) and matches the jellyfin-sso plugin's Admin Roles - so a
-# media-admins member also gets full jellyfin admin.
+# Jellyfin admin tier: the two admin tiers are fully equivalent, and
+# jellyfin-admins are ALWAYS media-admins (invariant, enforced
+# mechanically by two one-time CLI nests):
+#   kanidm group add-members jellyfin-admins media-admins
+#   kanidm group add-members media-admins jellyfin-admins
+# A member of EITHER group carries the other group's SPN
+# transitively: the jellyfin-admins SPN opens the jellyfin login gate
+# (its scopeMap entry) and matches the jellyfin-sso plugin's Admin
+# Roles; the media-admins SPN matches the 7 gate assertClaims. So
+# granting either tier is a full-stack admin grant - never grant
+# jellyfin-admins without expecting media-admins access to come
+# along.
 #
 # Grant the admin tier:  kanidm group add-members media-admins <user>
 #
