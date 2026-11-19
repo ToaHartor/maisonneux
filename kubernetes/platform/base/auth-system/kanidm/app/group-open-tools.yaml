@@ -5,7 +5,7 @@
 # client's scopeMap grants scopes per group, and a client with no
 # scopeMap admits no one), so "everyone" is expressed as "everyone
 # is a member of this group" - one shared CLI-managed group, flat
-# model: every open-app gate references it directly (like media-suite),
+# model: every open-app gate references it directly (like media-admins),
 # no per-app grant groups, no kaniop-managed membership.
 #
 # Grant:    kanidm group add-members open-tools <user>

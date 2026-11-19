@@ -8,5 +8,6 @@ resources:
   # Central access model: the shared grant groups. The per-app
   # clients + gate groups live in each app's tree (apps/base/media/...
   # and apps/base/services/...), referencing these groups directly.
-  - group-media-suite.yaml
+  - group-media-admins.yaml
+  - group-media-viewers.yaml
   - group-open-tools.yaml

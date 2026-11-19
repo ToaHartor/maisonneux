@@ -24,21 +24,21 @@ spec:
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN}/oidc/callback
   scopeMap:
-    # Login gate at the IdP: the suite-grant group media-suite (declared
+    # Login gate at the IdP: the media-admins grant group (declared
     # in the auth-system tree) - kanidm unions the scope maps of every
     # group the user is (transitively) a member of. Flat model: no
     # per-app gate group; the old kaniop-managed one could never hold
-    # CLI human grants (the reconciler wipes them), so media-suite was
+    # CLI human grants (the reconciler wipes them), so media-admins was
     # the only grant path that ever worked.
-    - group: media-suite
+    - group: media-admins
       scopes:
         - openid
         - profile
         - email
         - groups
 ---
-# Forward-auth gate for qbittorrent. Suite grant via the media-suite group
-# (auth-system tree): kanidm group add-members media-suite <user> opens
+# Forward-auth gate for qbittorrent. Admin-tier grant via the media-admins group
+# (auth-system tree): kanidm group add-members media-admins <user> opens
 # every media gate (flat model - the per-app gate group was
 # kaniop-managed and could not hold CLI human grants).
 #
@@ -81,7 +81,7 @@ spec:
           - Name: groups
             AnyOf:
               # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
-              - media-suite@${auth_subdomain}.${DOMAIN}
+              - media-admins@${auth_subdomain}.${DOMAIN}
       SessionCookie:
         # Host-only cookie (no Domain attr): an apex-domain cookie would be sent
         # to every subdomain and bloat the Cookie header past the ingress limit
@@ -97,7 +97,7 @@ spec:
           FilePath: /etc/traefik/oidc-error-pages/403.html
 ---
 # qbittorrent-only forward-auth chain (own client; the suite grant is the
-# media-suite group in the auth-system tree). The cors base middleware
+# media-admins group in the auth-system tree). The cors base middleware
 # comes from the ingress namespace, like the other chains in this repo.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

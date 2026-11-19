@@ -64,6 +64,7 @@ With the data from the secret, follow the setup with Kanidm on Jellyfin's side.
 ```text
 jellyfin-viewers@<kanidm domain>
 jellyfin-admins@<kanidm domain>
+media-viewers@<kanidm domain>
 ```
 
 - Admin Roles :
@@ -96,9 +97,9 @@ groups
 
 - Scheme override : `https`
 
-Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. Viewer access : `kanidm group add-members jellyfin-viewers <name>` ; admin access : `kanidm group add-members jellyfin-admins <name>` (membership in either role group opens the login - the client's scope map lists both, one entry per role group, flat model with no base group).
+Grant the roles from the CLI (`mise run kanidm <environment>`) - the groups are declared in GitOps but their membership is CLI-managed. Viewer access : `kanidm group add-members jellyfin-viewers <name>` or the shared viewer tier `kanidm group add-members media-viewers <name>` ; admin access : `kanidm group add-members jellyfin-admins <name>` or the media stack admin tier `kanidm group add-members media-admins <name>` (which also nests into `jellyfin-admins` : one-time `kanidm group add-members jellyfin-admins media-admins`, so a media-stack admin logs into jellyfin with the admin role too). Any of these memberships opens the login - the client's scope map lists them, one entry per group, flat model with no base group.
 
-Note the split of duties : the login itself is gated at the IdP by the client's scope map - only members of `jellyfin-viewers` / `jellyfin-admins` can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
+Note the split of duties : the login itself is gated at the IdP by the client's scope map - only members of `jellyfin-viewers` / `jellyfin-admins` / `media-viewers` (directly, or `media-admins` via the nest) can complete the authorize step, everyone else gets an Access Denied there. The Roles / Admin Roles settings above only decide the role once inside.
 
 Existing accounts : kanidm issues a new `sub` per person, so the plugin cannot reuse the authentik-era SSO link on the first Kanidm login. Non-admins re-attach automatically by username match (kanidm's `preferred_username`); admin accounts are never auto-linked and must be linked manually from the user's settings, or they land on a fresh account. Watch state (playback progress, favorites) lives on the account - link before relying on it.
 

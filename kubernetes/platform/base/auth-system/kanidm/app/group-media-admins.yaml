@@ -1,0 +1,35 @@
+---
+# Admin-tier grant group for the media stack: one membership here
+# opens every media forward-auth gate (the 7 *arr/downloader apps),
+# plus the jellyfin admin tier.
+#
+# How it works (flat model): each media gate (client scopeMap +
+# middleware assertClaims) references THIS group directly - no per-app
+# gate group. The OIDC `groups` claim carries the media-admins SPN,
+# the gate's assertClaims matches it, and the app opens.
+#
+# Jellyfin admin tier: media-admins is nested into jellyfin-admins by
+# a one-time CLI step (kanidm group add-members jellyfin-admins
+# media-admins). Members then carry the jellyfin-admins SPN
+# transitively, which opens the jellyfin login gate (its scopeMap
+# entry) and matches the jellyfin-sso plugin's Admin Roles - so a
+# media-admins member also gets full jellyfin admin.
+#
+# Grant the admin tier:  kanidm group add-members media-admins <user>
+#
+# History: this group was `media-suite` under the media-suite-only
+# model (commit fafe88f1). Decision 2026-11-19 (supersedes it): the
+# media grant model is two-tier - the full-stack group was renamed to
+# media-admins and a viewer tier, media-viewers, was added (jellyfin
+# access now, seerr when it is gated).
+#
+# Membership is intentionally NOT kaniop-managed (no `members` here):
+# day-to-day staffing happens out-of-band with the kanidm CLI.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: media-admins
+spec:
+  kanidmRef:
+    name: kanidm
+  description: "Media admin-tier grant group - opens the 7 *arr/downloader gates and the jellyfin admin tier (CLI-managed)"

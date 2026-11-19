@@ -1,0 +1,24 @@
+---
+# Viewer-tier grant group for the media stack (the "media-viewers"
+# role): access to the media *viewer* apps - jellyfin today, and
+# seerr too once it gets a forward-auth gate (its gate will reference
+# this group directly, media-admins-style).
+#
+# How it works (flat model): the jellyfin client's scopeMap carries an
+# entry for this group (the login gate), and the jellyfin-sso plugin's
+# Roles setting matches the media-viewers SPN. The plugin mapping is
+# PVC-stored (jellyfin admin UI), not GitOps: the one-time step is
+# adding `media-viewers@auth.<domain>` to the plugin's Roles list.
+#
+# Grant the viewer tier:  kanidm group add-members media-viewers <user>
+#
+# Membership is intentionally NOT kaniop-managed (no `members` here):
+# day-to-day staffing happens out-of-band with the kanidm CLI.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: media-viewers
+spec:
+  kanidmRef:
+    name: kanidm
+  description: "Media viewer-tier grant group - opens jellyfin (and seerr once it is gated) (CLI-managed)"

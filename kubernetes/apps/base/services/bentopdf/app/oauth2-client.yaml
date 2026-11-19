@@ -9,7 +9,7 @@
 #
 # The 7 media apps have the same per-app pattern in their own trees
 # (apps/base/media/<app>/app/oauth2-client.yaml), linked by the
-# central media-suite grant group. This gate is the open-apps model:
+# central media-admins grant group. This gate is the open-apps model:
 # linked by the central open-tools grant group (auth-system tree,
 # shared with cyberchef) - the intent is that every kanidm user may
 # use it, granted at onboarding.

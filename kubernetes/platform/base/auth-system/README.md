@@ -19,7 +19,8 @@ the operator/CRD install.
 | `kaniop/` | kaniop operator (HelmRelease + OCIRepository), digest-pinned |
 | `kanidm/app/kanidm.yaml` | Kanidm CR: image pinned by digest, 1 replica, 1Gi RWO on `${fastdata_storage}`, gateway parentRef to `traefik-gateway` (ingress), backend TLS via self-signed CA chain |
 | `kanidm/app/certificate.yaml` | CA chain: `kanidm-ca` (10y, `homelab-issuer`) → `kanidm-ca-issuer` → `kanidm-tls` leaf (360d). kanidm mandates end-to-end backend TLS |
-| `kanidm/app/group-media-suite.yaml` | the `media-suite` grant group (CLI-managed, see "Membership model") |
+| `kanidm/app/group-media-admins.yaml` | the `media-admins` grant group - admin tier of the media stack (CLI-managed, see "Membership model") |
+| `kanidm/app/group-media-viewers.yaml` | the `media-viewers` grant group - viewer tier: jellyfin now, seerr when it is gated (CLI-managed) |
 | app trees | `kubernetes/apps/base/media/<app>/app/oauth2-client.yaml` and `kubernetes/apps/base/services/{cyberchef,bentopdf}/app/oauth2-client.yaml`: one file per client — `KanidmOAuth2Client` + co-located `<app>-users` group + `kanidm-oidc-<app>` middleware + `chain-oidc-<app>` |
 | `kubernetes/apps/base/media/media-oidc-secret-key.yaml` | shared 32-char session key for the 7 media gates (namespace-level build; the `secret/key` component is occupied by each media app's API key). cyberchef/bentopdf use per-app keys via the `secret/key` component in their ks.yaml |
 
@@ -38,15 +39,31 @@ constraints pin each middleware next to its client:
   middleware's own namespace only** (the cross-namespace 4-part form
   was never merged upstream).
 
-`media-suite` is the suite-grant group (flat model): every media gate
-- the client's scopeMap and the middleware's `assertClaims` -
-references it directly, and kanidm's `memberof` transitive closure
-keeps any nested CLI group valid, so one membership in `media-suite`
-opens all 7 media gates. (The old per-app `<app>-users` gate groups
-are gone: kaniop-managed, so CLI human grants into them were wiped
-on reconcile and `media-suite` was the only grant path that ever
-worked.) Granting a single app = creating a CLI group nested into
-`media-suite` (none in-tree today).
+The media stack has a two-tier grant model (flat model, decision
+2026-11-19):
+
+- `media-admins` is the admin-tier group: every *arr/downloader gate
+  - the client's scopeMap and the middleware's `assertClaims` -
+  references it directly, so one membership opens all 7. The
+  jellyfin admin tier comes along with it: `media-admins` is nested
+  into `jellyfin-admins` by a one-time CLI step (`kanidm group
+  add-members jellyfin-admins media-admins`), so a member carries the
+  jellyfin-admins SPN transitively and logs into jellyfin with the
+  admin role. (The old per-app `<app>-users` gate groups are gone:
+  kaniop-managed, so CLI human grants into them were wiped on
+  reconcile - the direct reference is the only grant path that ever
+  worked.)
+- `media-viewers` is the viewer-tier group: the jellyfin client's
+  scopeMap lists it (the login gate) and the jellyfin-sso plugin's
+  Roles setting matches its SPN (one-time UI step - the plugin
+  mapping is PVC-stored, not GitOps). seerr will reference it the
+  same way once its forward-auth gate exists.
+
+Per-app granularity for the 7 *arr/downloader apps is intentionally
+NOT provided: `media-admins` grants the whole stack, by design. The
+old escape hatch (nest a new CLI group into `media-suite`) dies with
+the rename; per-app access is only available where a tier group
+exists (jellyfin's `jellyfin-viewers`/`jellyfin-admins`).
 
 ## Admin bootstrap
 
@@ -78,7 +95,8 @@ You do not create the admin account; kaniop does:
 
 | Group | Managed by | Add members how |
 |---|---|---|
-| `media-suite` (all 7 media gates) | **CLI** (no `members` in the CR) | `kanidm group add-members media-suite <user>` - permanent, kaniop never touches it |
+| `media-admins` (all 7 *arr/downloader media gates + jellyfin admin tier via the CLI nest into `jellyfin-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members media-admins <user>` - permanent, kaniop never touches it |
+| `media-viewers` (jellyfin login gate + viewer role; seerr when gated) | **CLI** (no `members` in the CR) | `kanidm group add-members media-viewers <user>` - the jellyfin-sso plugin's Roles list must carry the `media-viewers@` SPN (one-time UI step) |
 | `open-tools` (cyberchef + bentopdf gates) | **CLI** (no `members` in the CR) | `kanidm group add-members open-tools <user>` - grant for EVERY new kanidm person at onboarding (open-apps model: every kanidm user may use them; kanidm has no all-users scope grant, so "everyone" is expressed as "everyone in this group") |
 | per-tier grant groups (`grafana-viewers/-admins/-editors`, `jellyfin-viewers/-admins`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
 | single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
@@ -150,10 +168,12 @@ only admits or denies.
      admins), `jellyfin` (viewers/admins), `litellm` (internal/
      admins), `forgejo` (users/admins/restricted, plus a claimMap
      value per tier). A shared grant group can back many apps:
-     `media-suite` is referenced by all 7 media gate scopeMaps and
-     middleware assertClaims, and `open-tools` is referenced by the
-     cyberchef + bentopdf gates (open-apps model: granted to every
-     kanidm user at onboarding).
+     `media-admins` (admin tier - the 7 *arr/downloader gate
+     scopeMaps/assertClaims plus the jellyfin admin tier via the CLI
+     nest into `jellyfin-admins`), `media-viewers` (viewer tier - the
+     jellyfin scopeMap entry + plugin Roles, seerr when it is gated),
+     and `open-tools` is referenced by the cyberchef + bentopdf gates
+     (open-apps model: granted to every kanidm user at onboarding).
 4. **Credentials** — kaniop emits `<client-name>-kanidm-oauth2-credentials`
    (keys `CLIENT_ID`/`CLIENT_SECRET`, uppercase) in the app's namespace.
    Apps consuming it via **HR-level `valuesFrom`** need a placeholder
@@ -204,7 +224,8 @@ kanidm -H https://auth.<domain> -D idm_admin login
 
 kanidm -H https://auth.<domain> person create <name> "<Display Name>"
 kanidm -H https://auth.<domain> person credential create-reset-token <name>  # one-time onboarding link
-kanidm -H https://auth.<domain> group add-members media-suite <name>        # whole media stack
+kanidm -H https://auth.<domain> group add-members media-admins <name>     # *arr/downloader stack (+ jellyfin admin tier)
+kanidm -H https://auth.<domain> group add-members media-viewers <name>   # jellyfin viewer tier (seerr when gated)
 kanidm -H https://auth.<domain> group add-members open-tools <name>     # open apps (cyberchef, bentopdf) - every new person
 ```
 
