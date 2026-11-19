@@ -243,6 +243,35 @@ kanidm -H https://auth.<domain> group add-members open-tools <name>     # open a
   WebUI; administration stays on the CLI/REST API
   (`POST /v1/group/<name>/members/...`).
 
+### Grant order: first user = admin in the single-tier apps
+
+In most single-tier apps the **first user created inside the app**
+(including SSO auto-registration) is automatically the app-side
+admin - and a kanidm group grant cannot retroactively change that.
+So grant the intended admin FIRST (`kanidm group add-members
+<app>-users <admin>`), *then* the family members. Verified against
+the pinned versions (2026-11-19):
+
+- **immich** - the first created user becomes the administrator;
+  `autoRegister: true` in-tree means SSO-created users count.
+- **karakeep** - the first created account is auto-admin (maintainer-
+  confirmed). No UI path to promote anyone else: DB update
+  `UPDATE user SET role='admin' WHERE id='<USER_ID>'` on the
+  sqlite in the data dir.
+- **outline** - first login/registration is admin (official Users &
+  roles doc); later changeable via Settings → Users.
+- **papra** - `AUTH_FIRST_USER_AS_ADMIN` (default **true**, the tree
+  sets nothing, so it is on): the first registrant gets the admin
+  role.
+- **wakapi** - first registrant is admin; there is no admin panel
+  (admins just get subtle extra permissions, e.g. server-wide
+  statistics).
+
+Caveat for already-cutover apps (immich / outline / wakapi had
+authentik-era users before the kanidm switch): the first-user slot
+was consumed pre-cutover - check who the first user actually was
+before assuming it is you.
+
 ## Backup / disaster recovery
 
 **Velero-only.** kaniop's native S3 backup/restore is experimental
