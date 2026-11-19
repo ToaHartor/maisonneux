@@ -16,6 +16,10 @@ spec:
     name: kanidm
     namespace: auth-system
   displayname: Radarr
+  # Portal tile icon (kanidm app portal grid): kaniop downloads this
+  # and sets it in kanidm - homarr-labs/dashboard-icons via jsdelivr CDN.
+  image:
+    url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radarr.svg
   # Landing page after login from the kanidm portal.
   origin: https://${SUBDOMAIN}.${DOMAIN}/
   preferShortUsername: true

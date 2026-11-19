@@ -28,6 +28,11 @@ spec:
     name: kanidm
     namespace: auth-system
   displayname: LiteLLM
+  # Portal tile icon (kanidm app portal grid): kaniop downloads this
+  # and sets it in kanidm. No litellm entry in the homarr pack (the
+  # other 19 clients), so the brand mark from the official docs site.
+  image:
+    url: https://docs.litellm.ai/img/brand/litellm-favicon.svg
   # Landing page after login from the kanidm portal.
   origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
   preferShortUsername: true
