@@ -1,0 +1,24 @@
+---
+# Grant group for the "open tools" apps (cyberchef, bentopdf): the
+# intent is that EVERY kanidm user can use them - no per-app
+# staffing decision. Kanidm has no "all persons" primitive (the
+# client's scopeMap grants scopes per group, and a client with no
+# scopeMap admits no one), so "everyone" is expressed as "everyone
+# is a member of this group" - one shared CLI-managed group, flat
+# model: every open-app gate references it directly (like media-suite),
+# no per-app grant groups, no kaniop-managed membership.
+#
+# Grant:    kanidm group add-members open-tools <user>
+# Onboarding: every new kanidm person gets this add - it is the
+# "a kanidm user may use the open tools" ritual (auth-system README).
+#
+# Membership is intentionally NOT kaniop-managed (no `members` here):
+# day-to-day staffing happens out-of-band with the kanidm CLI.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: open-tools
+spec:
+  kanidmRef:
+    name: kanidm
+  description: "Open-tools grant group (cyberchef, bentopdf) - all kanidm users, CLI-managed"

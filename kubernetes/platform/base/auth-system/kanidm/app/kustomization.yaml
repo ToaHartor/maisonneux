@@ -5,7 +5,8 @@ kind: Kustomization
 resources:
   - kanidm.yaml
   - certificate.yaml
-  # Central access model: the media-suite grant group. The per-app
+  # Central access model: the shared grant groups. The per-app
   # clients + gate groups live in each app's tree (apps/base/media/...
-  # and apps/base/services/...).
+  # and apps/base/services/...), referencing these groups directly.
   - group-media-suite.yaml
+  - group-open-tools.yaml

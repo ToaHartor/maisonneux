@@ -9,7 +9,10 @@
 #
 # The 7 media apps have the same per-app pattern in their own trees
 # (apps/base/media/<app>/app/oauth2-client.yaml), linked by the
-# central media-suite grant group in the auth-system tree.
+# central media-suite grant group. This gate is the open-apps model:
+# linked by the central open-tools grant group (auth-system tree,
+# shared with bentopdf) - the intent is that every kanidm user may
+# use it, granted at onboarding.
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmOAuth2Client
 metadata:
@@ -28,40 +31,22 @@ spec:
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN}/oidc/callback
   scopeMap:
-    # The group is declared in this file (below); membership stays
-    # CLI-managed (kanidm group add-members cyberchef-users ...).
-    - group: cyberchef-users
+    # Open-tools gate: the shared open-tools grant group (auth-system
+    # tree, group-open-tools.yaml) - the intent is that every kanidm
+    # user may use cyberchef; onboarding grants open-tools to every
+    # new person. Flat model: no per-app group - the old
+    # cyberchef-users group is deleted.
+    - group: open-tools
       scopes:
         - openid
         - profile
         - email
         - groups
 ---
-# Access-control group for the cyberchef forward-auth gate, co-located with
-# the client it grants access to.
-#
-# Standalone access group: cyberchef is a single service, staffed
-# independently of the media stack (media-suite grant group) and of
-# bentopdf.
-#
-# `members` is intentionally unset so kaniop does not manage membership
-# (the operator would remove anyone not listed). Day-to-day membership is
-# managed out-of-band with the kanidm CLI:
-#   kanidm group add-members cyberchef-users <username> -D idm_admin
-# or, declaratively, by adding the person here under `members`.
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: cyberchef-users
-spec:
-  kanidmRef:
-    # Cross-namespace: the Kanidm instance lives in auth-system.
-    name: kanidm
-    namespace: auth-system
-  description: "Forward-auth access group for cyberchef"
----
-# Forward-auth gate for cyberchef, on its own OAuth2 client + access group
-# so it can be staffed independently of the *arr stack.
+# Forward-auth gate for cyberchef. Open-tools grant via the shared
+# open-tools group (auth-system tree): every kanidm user is expected
+# to be a member (onboarding ritual), so the gate is effectively
+# "authenticated kanidm users only".
 #
 # Lives in this app's namespace because the client's credentials secret
 # (kaniop-emitted) and this middleware's URN references are bound to the
@@ -100,7 +85,7 @@ spec:
           - Name: groups
             AnyOf:
               # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
-              - cyberchef-users@${auth_subdomain}.${DOMAIN}
+              - open-tools@${auth_subdomain}.${DOMAIN}
       SessionCookie:
         # Host-only cookie (no Domain attr): an apex-domain cookie would be sent
         # to every subdomain and bloat the Cookie header past the ingress limit
@@ -115,9 +100,10 @@ spec:
         Unauthorized:
           FilePath: /etc/traefik/oidc-error-pages/403.html
 ---
-# Cyberchef-only forward-auth chain (own client + access group, see
-# oauth2-client.yaml). The cors base middleware comes from the
-# ingress namespace, like the other chains in this repo.
+# Cyberchef-only forward-auth chain (own client; the grant is the
+# shared open-tools group in the auth-system tree). The cors base
+# middleware comes from the ingress namespace, like the other chains
+# in this repo.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

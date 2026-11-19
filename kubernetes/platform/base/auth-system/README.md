@@ -79,8 +79,9 @@ You do not create the admin account; kaniop does:
 | Group | Managed by | Add members how |
 |---|---|---|
 | `media-suite` (all 7 media gates) | **CLI** (no `members` in the CR) | `kanidm group add-members media-suite <user>` - permanent, kaniop never touches it |
+| `open-tools` (cyberchef + bentopdf gates) | **CLI** (no `members` in the CR) | `kanidm group add-members open-tools <user>` - grant for EVERY new kanidm person at onboarding (open-apps model: every kanidm user may use them; kanidm has no all-users scope grant, so "everyone" is expressed as "everyone in this group") |
 | per-tier grant groups (`grafana-viewers/-admins/-editors`, `jellyfin-viewers/-admins`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
-| single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`, `cyberchef`, `bentopdf`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
+| single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
 
 **The tree declares no kaniop-managed group at all** (the flat model,
 2026-11-19): every KanidmGroup in git carries no `members` field,
@@ -138,7 +139,7 @@ only admits or denies.
    - *Single access level*: one `<app>-users` group; grant:
      `kanidm group add-members <app>-users <user>` (the live example:
      `onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`,
-     `wakapi`, `cyberchef`, `bentopdf`).
+     `wakapi`).
    - *Multiple permission levels*: one `<app>-<tier>` group per tier,
      each with its own scopeMap entry (e.g. `<app>-viewers` as the
      default tier, `<app>-admins` for admins). Grant:
@@ -150,7 +151,9 @@ only admits or denies.
      admins), `forgejo` (users/admins/restricted, plus a claimMap
      value per tier). A shared grant group can back many apps:
      `media-suite` is referenced by all 7 media gate scopeMaps and
-     middleware assertClaims.
+     middleware assertClaims, and `open-tools` is referenced by the
+     cyberchef + bentopdf gates (open-apps model: granted to every
+     kanidm user at onboarding).
 4. **Credentials** — kaniop emits `<client-name>-kanidm-oauth2-credentials`
    (keys `CLIENT_ID`/`CLIENT_SECRET`, uppercase) in the app's namespace.
    Apps consuming it via **HR-level `valuesFrom`** need a placeholder
@@ -202,7 +205,7 @@ kanidm -H https://auth.<domain> -D idm_admin login
 kanidm -H https://auth.<domain> person create <name> "<Display Name>"
 kanidm -H https://auth.<domain> person credential create-reset-token <name>  # one-time onboarding link
 kanidm -H https://auth.<domain> group add-members media-suite <name>        # whole media stack
-kanidm -H https://auth.<domain> group add-members cyberchef-users <name>    # standalone service
+kanidm -H https://auth.<domain> group add-members open-tools <name>     # open apps (cyberchef, bentopdf) - every new person
 ```
 
 - Onboarding alternative: kanidm 1.12 account self-signup (users
