@@ -195,43 +195,55 @@ only admits or denies.
 
 ## User management without GitOps
 
-Users never need git access. You keep the CLI (laptop), talking HTTPS
-straight to the in-cluster kanidm — no kubectl needed:
+Users never need git access. All user management happens from the
+laptop CLI - the mise task opens a session with the kanidm CLI
+**already logged in as `idm_admin`**, so day-to-day you just run the
+subcommands: the task port-forwards the in-cluster service and does
+the non-interactive login from the `kanidm-admin-passwords` secret
+every start (the token cache persists across runs, so expired
+sessions never surface; `kanidm login` stays as the in-session
+manual fallback):
 
 ```sh
-# entrypoint: the mise task (repo root) — port-forwards the kanidm
-# service and auto-logs in: every start refreshes the cached token
-# non-interactively via the KANIDM_PASSWORD flag (idm_admin password
-# from the kanidm-admin-passwords secret), so expired sessions never
-# surface; 'kanidm login' stays as the manual fallback
 mise run kanidm                         # current kubectl context
 mise run kanidm staging                 # switch context first
 ```
 
-The task wraps the tools image (tag must match the server tag —
-client and server share an API version; mismatches are rejected)
-behind the port-forward, pinning the IdP's FQDN (Kanidm
-`spec.domain`) to 127.0.0.1 in the container's /etc/hosts so the
-connection is made as `https://<domain>:8443` and the certificate
+Inside the session the CLI is preconfigured (URL, admin account, CA
+anchor), so no `-H` / `-D` / login needed:
+
+```sh
+# in the mise session:
+kanidm person create <name> "<Display Name>"
+kanidm person credential create-reset-token <name>  # one-time onboarding link
+kanidm group add-members media-admins <name>     # *arr/downloader stack (+ jellyfin admin tier)
+kanidm group add-members media-viewers <name>    # jellyfin viewer tier (seerr when gated)
+kanidm group add-members open-tools <name>       # open apps (cyberchef, bentopdf) - every new person
+```
+
+How the task works: it wraps the tools image (tag must match the
+server tag - client and server share an API version; mismatches are
+rejected) behind a `kubectl port-forward`, pinning the IdP's FQDN
+(Kanidm `spec.domain`) to 127.0.0.1 in the container's /etc/hosts so
+the connection is made as `https://<domain>:8443` and the certificate
 SAN matches without any hostname-verification skip (the CLI's
 `KANIDM_SKIP_HOSTNAME_VERIFICATION` is unusable: the underlying
 reqwest builder only accepts disabled hostname verification in
 tls_certs_only mode, which the 1.11.2 CLI never enables), then
-trusts the self-signed `kanidm-ca` secret as the CA anchor:
+trusts the self-signed `kanidm-ca` secret as the CA anchor.
+
+Fallback - manual invocation via the public domain instead (no
+port-forward; global flags `-H/--url (KANIDM_URL)`, `-D/--name
+(KANIDM_NAME)`):
 
 ```sh
-# equivalent manual invocation, via the public domain instead
-# (global flags: -H/--url (KANIDM_URL), -D/--name (KANIDM_NAME))
 podman run -it --rm kanidm/tools:1.11.2
 
 # one-time auth as the domain admin (token is cached for the session)
 kanidm -H https://auth.<domain> -D idm_admin login
 
-kanidm -H https://auth.<domain> person create <name> "<Display Name>"
-kanidm -H https://auth.<domain> person credential create-reset-token <name>  # one-time onboarding link
-kanidm -H https://auth.<domain> group add-members media-admins <name>     # *arr/downloader stack (+ jellyfin admin tier)
-kanidm -H https://auth.<domain> group add-members media-viewers <name>   # jellyfin viewer tier (seerr when gated)
-kanidm -H https://auth.<domain> group add-members open-tools <name>     # open apps (cyberchef, bentopdf) - every new person
+# then the same subcommands as in the mise session above, each
+# prefixed with -H https://auth.<domain>
 ```
 
 - Onboarding alternative: kanidm 1.12 account self-signup (users
@@ -409,7 +421,7 @@ OIDC applications. The authentik `proxy-application` components +
   trusted in-cluster via the BackendTLSPolicy `caCertificateRefs`
   and by the CLI task (`KANIDM_CA_PATH`). If either secret ever
   holds a corrupt cert (symptom: TLS clients fail with
-  `UnknownIssuer`; the `mise kanidm` task's preflight catches a
+  `UnknownIssuer`; the `mise run kanidm` task's preflight catches a
   broken key and exits early), regenerate with
   `kubectl delete secret -n auth-system kanidm-ca kanidm-tls` —
   cert-manager re-issues the CA keypair and the leaf from the
