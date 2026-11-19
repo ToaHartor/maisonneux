@@ -12,10 +12,11 @@
 # groups were dropped in favour of this direct reference.)
 #
 # Grant the suite:  kanidm group add-members media-suite <user>
-# Grant one app:    create a CLI-managed group for it and nest it into
-#                   media-suite (kanidm group add-members media-suite
-#                   <new-group>); no per-app grant target exists in-tree
-#                   today.
+# Per-app granularity is intentionally NOT provided (decision,
+# 2026-11-19: media-suite-only - one grant opens the whole stack;
+# per-app grant groups were dropped with the flatten). If it is ever
+# needed: create a CLI group for the app and nest it into media-suite
+# (kanidm group add-members media-suite <new-group>).
 #
 # Membership is intentionally NOT kaniop-managed (no `members` here):
 # day-to-day staffing happens out-of-band with the kanidm CLI.
