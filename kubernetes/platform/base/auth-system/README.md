@@ -505,8 +505,13 @@ OIDC applications. The authentik `proxy-application` components +
     dead but harmless (they surface nothing; the new link row is
     created by the auto-link); (2) `is_admin`/`is_restricted` are
     re-synced from the forgejo claim on EVERY login, so a CLI grant
-    to `forgejo-admins`/`forgejo-restricted` takes effect on the
-    user's next sign-in - no manual admin toggle.
+    to `forgejo-users`/`forgejo-admins`/`forgejo-restricted` takes
+    effect on the user's next sign-in - no manual admin toggle. The
+    access model is three symmetric CLI-managed grant tiers (the
+    kanidm mirror of the authentik gituser/gitadmin/gitrestricted
+    tiers), each with its own scopeMap gate entry - no kaniop-managed
+    base group (a kaniop-managed group's membership is reconciled to
+    its spec.members, so it cannot carry CLI human members).
   - **renovate-operator** (`services`): no user table - the operator
     session is keyed on the OIDC sub in its session store and
     access is decided per request from the groups claim, so there is
