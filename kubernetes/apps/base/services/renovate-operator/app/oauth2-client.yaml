@@ -4,7 +4,7 @@
 # own OIDC login (auth.oidc values in the HelmRelease), pointed at this
 # client. No traefik gate: access is enforced at the IdP by the scopeMap
 # below, and job visibility by the operator's group-based authorization
-# (adminGroups, the CLI-managed renovate-admins group nested below).
+# (adminGroups, the CLI-managed renovate-admins group below).
 #
 # This client belongs to this app's tree on purpose: kaniop emits the
 # CLIENT_ID/CLIENT_SECRET into the renovate-operator-kanidm-oauth2-credentials
@@ -42,37 +42,23 @@ spec:
   # HelmRelease, the ks REDIRECT_URL variable).
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/callback
-  # Login gate at the IdP (admin-only app): kanidm intersects the
-  # requested scopes with the scope maps of the groups the user is
-  # (transitively) a member of, and denies the authorize step otherwise
+  # Login gate at the IdP (admin-only app): kanidm unions the scope
+  # maps of the groups the user is (transitively) a member of, and
+  # denies the authorize step when the requested scopes aren't covered
   # (verified in 1.11.2, process_requested_scopes_for_identity). The
-  # scope list is what the operator requests: openid email profile plus
-  # the additionalScopes "groups" (kanidm emits the groups claim only
+  # gate is the admin grant group itself - flat model, no base group; a
+  # read-only tier does not exist (there is no difference between
+  # reader and admin, adminGroups governs the whole UI). The scope
+  # list is what the operator requests: openid email profile plus the
+  # additionalScopes "groups" (kanidm emits the groups claim only
   # under the groups scope).
   scopeMap:
-    - group: renovate-users
+    - group: renovate-admins
       scopes:
         - openid
         - email
         - profile
         - groups
----
-# Base-access group for the renovate-operator login (the scopeMap on the
-# client above admits only its members, transitively). Kaniop-managed:
-# members is the exact nesting list [renovate-admins] - CLI grants on the
-# nested group transitively satisfy the gate, direct human adds here
-# would be wiped by the reconciler.
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: renovate-users
-spec:
-  kanidmRef:
-    name: kanidm
-    namespace: auth-system
-  description: "Renovate operator base-access group (CLI-managed, admin-only app)"
-  members:
-    - renovate-admins
 ---
 # Grant group: members become operator admins via the groups claim
 # (authorization.defaults.adminGroups in the HelmRelease matches the

@@ -24,45 +24,23 @@ spec:
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN}/oidc/callback
   scopeMap:
-    # The gate group is declared in this file (below); the suite-grant
-    # group media-suite lives in the auth-system tree.
-    - group: qbittorrent-users
+    # Login gate at the IdP: the suite-grant group media-suite (declared
+    # in the auth-system tree) - kanidm unions the scope maps of every
+    # group the user is (transitively) a member of. Flat model: no
+    # per-app gate group; the old kaniop-managed one could never hold
+    # CLI human grants (the reconciler wipes them), so media-suite was
+    # the only grant path that ever worked.
+    - group: media-suite
       scopes:
         - openid
         - profile
         - email
         - groups
 ---
-# Access-control group for the qbittorrent forward-auth gate, co-located with
-# the client it grants access to.
-#
-# Inverted suite nesting: this group lists the media-suite grant group
-# as a MEMBER. kanidm's memberof is transitive, so anyone who is a
-# member of media-suite is (transitively) a member of this group too,
-# and the OIDC `groups` claim carries it - one membership in
-# media-suite opens every media gate. Granting a single app means
-# adding the person to this group directly (kanidm CLI or a line
-# under `members`), which opens only this gate.
-#
-# `members` is managed by kaniop: it enforces the exact list below, so
-# day-to-day suite membership happens in media-suite (CLI-managed),
-# not here.
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: qbittorrent-users
-spec:
-  kanidmRef:
-    # Cross-namespace: the Kanidm instance lives in auth-system.
-    name: kanidm
-    namespace: auth-system
-  description: "Forward-auth access group for qbittorrent (nested into the media-suite grant group)"
-  members:
-    - media-suite
----
-# Forward-auth gate for qbittorrent, on its own OAuth2 client + access group
-# (per-app staffing; the media-suite group grants the whole stack at
-# once, see the group in oauth2-client.yaml).
+# Forward-auth gate for qbittorrent. Suite grant via the media-suite group
+# (auth-system tree): kanidm group add-members media-suite <user> opens
+# every media gate (flat model - the per-app gate group was
+# kaniop-managed and could not hold CLI human grants).
 #
 # Lives in this app's namespace because the client's credentials secret
 # (kaniop-emitted) and this middleware's URN references are bound to the
@@ -103,7 +81,7 @@ spec:
           - Name: groups
             AnyOf:
               # The `groups` claim carries group SPNs (<group>@<kanidm domain>).
-              - qbittorrent-users@${auth_subdomain}.${DOMAIN}
+              - media-suite@${auth_subdomain}.${DOMAIN}
       SessionCookie:
         # Host-only cookie (no Domain attr): an apex-domain cookie would be sent
         # to every subdomain and bloat the Cookie header past the ingress limit
@@ -118,9 +96,9 @@ spec:
         Unauthorized:
           FilePath: /etc/traefik/oidc-error-pages/403.html
 ---
-# qbittorrent-only forward-auth chain (own client + access group, see
-# oauth2-client.yaml). The cors base middleware comes from the
-# ingress namespace, like the other chains in this repo.
+# qbittorrent-only forward-auth chain (own client; the suite grant is the
+# media-suite group in the auth-system tree). The cors base middleware
+# comes from the ingress namespace, like the other chains in this repo.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

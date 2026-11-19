@@ -38,12 +38,15 @@ constraints pin each middleware next to its client:
   middleware's own namespace only** (the cross-namespace 4-part form
   was never merged upstream).
 
-`media-suite` is the inverted-nesting grant group: it is a *member*
-of every media `<app>-users` group, and kanidm's `memberof` is a
-transitive closure, so one membership in `media-suite` puts every
-media gate group into the OIDC `groups` claim and opens all 7 media
-gates. Granting a single app = adding the person to that
-`<app>-users` group (via the CR, see below).
+`media-suite` is the suite-grant group (flat model): every media gate
+- the client's scopeMap and the middleware's `assertClaims` -
+references it directly, and kanidm's `memberof` transitive closure
+keeps any nested CLI group valid, so one membership in `media-suite`
+opens all 7 media gates. (The old per-app `<app>-users` gate groups
+are gone: kaniop-managed, so CLI human grants into them were wiped
+on reconcile and `media-suite` was the only grant path that ever
+worked.) Granting a single app = creating a CLI group nested into
+`media-suite` (none in-tree today).
 
 ## Admin bootstrap
 
@@ -75,31 +78,40 @@ You do not create the admin account; kaniop does:
 
 | Group | Managed by | Add members how |
 |---|---|---|
-| `media-suite` | **CLI** (no `members` in the CR) | `kanidm group add-members media-suite <user>` — permanent, kaniop never touches it |
-| `<app>-users` (media apps) | **kaniop** (`members: [media-suite]` is enforced) | edit the CR's `members:` in git — see warning below |
-| `<app>-users` (cyberchef, bentopdf) | **CLI** (no `members` in the CR) | CLI |
+| `media-suite` (all 7 media gates) | **CLI** (no `members` in the CR) | `kanidm group add-members media-suite <user>` - permanent, kaniop never touches it |
+| per-tier grant groups (`grafana-viewers/-admins/-editors`, `jellyfin-viewers/-admins`, `litellm-internal/-admins`, `forgejo-users/-admins/-restricted`, `renovate-admins`) | **CLI** (no `members` in the CR) | `kanidm group add-members <group> <user>` - opening a tier group also opens the login (its scopeMap entry) |
+| single-tier `<app>-users` groups (`onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`, `wakapi`, `cyberchef`, `bentopdf`) | **CLI** (no `members` in the CR) | `kanidm group add-members <app>-users <user>` |
+
+**The tree declares no kaniop-managed group at all** (the flat model,
+2026-11-19): every KanidmGroup in git carries no `members` field,
+kaniop owns the group objects and the CLI owns all membership. This
+is deliberate, and the warning below explains why:
 
 **Warning (verified in kaniop source, `libs/group` + `libs/k8s-util`):**
-for kaniop-managed groups, kaniop observes the actual kanidm
-membership on every reconcile (~60s) and compares it to the CR's
-`members:` list with **set equality**; on any mismatch it re-sets the
-exact spec list (SET semantics). A CLI addition to a kaniop-managed
-group is therefore **removed on the next reconcile**. Durable
-membership in those groups only exists through the CR's `members:`.
-The git list there is structural wiring (the `media-suite` nesting)
-and should not change; all human-facing grants happen in the
-CLI-managed groups.
+for kaniop-managed groups (any KanidmGroup that declares a `members:`
+list), kaniop observes the actual kanidm membership on every reconcile
+(~60s) and compares it to the CR's `members:` list with **set
+equality**; on any mismatch it re-sets the exact spec list (SET
+semantics). A CLI addition to such a group is therefore **removed on
+the next reconcile** - and the group can never be a human grant
+target. If a new CR ever re-introduces a `members:` list, that group
+is wiring only (group-in-group nesting); all human-facing grants
+keep happening in CLI-managed groups.
 
 ## New app: OAuth2 client + access groups (Phase 4 recipe)
 
 For a native-OIDC app (the app runs its own openid-connect login), the
 access model is: **one `KanidmOAuth2Client` in the app's own tree**
 (kaniop emits the credentials secret there), a **mandatory scopeMap**
-that gates the login at the IdP, and **groups for the grants**. The
-kaniop-managed `<app>-users` base group is the IdP-level login gate;
-the role groups decide the *role* app-side (groups-claim SPNs —
-`grafana` via `role_attribute_path`, `jellyfin` via the plugin's
-Roles settings) — the IdP only admits or denies.
+that gates the login at the IdP, and **CLI-managed grant groups**. The
+scopeMap *is* the gate: one entry per grant group, kanidm unions the
+entries over every group the user is (transitively) a member of -
+flat model, no kaniop-managed base group (a `members:` list is
+reconciled to set equality and can never hold CLI human grants, see
+the Membership model above). The role is decided app-side (groups-
+claim SPNs - `grafana` via `role_attribute_path`, `jellyfin` via the
+plugin's Roles settings, `forgejo` via a claimMap value) - the IdP
+only admits or denies.
 
 1. **Client** — `oauth2-client.yaml` in the app's `app/` folder
    (listed in its `kustomization.yaml`; `ks.yaml` gains
@@ -115,27 +127,30 @@ Roles settings) — the IdP only admits or denies.
    under the Operation ID).
 2. **scopeMap (mandatory)** — a client with *zero* scopeMap entries
    admits *no one* (`available_scopes` is the union over the user's
-   groups; empty set → every authorize is AccessDenied). Map the app's
-   requested scopes to the base group — always include `openid`, add
-   `groups` only when the app consumes the groups claim:
-   `scopeMap: [{group: <app>-users, scopes: [openid, profile, email]}]`.
-3. **Groups — two variants**:
-   - *Single access level*: one CLI-managed `<app>-users` group — **no
-     `members` field** in the CR (so kaniop never touches it; see the
-     warning above). Grant: `kanidm group add-members <app>-users <user>`.
-   - *Multiple permission levels*: the base `<app>-users` **with** a
-     kaniop-managed `members:` listing **only the role-group names**
-     (never human names — the ~60s set-equality reconcile wipes them),
-     plus one CLI-managed `<app>-<role>` group per tier, **no**
-     `members` field (e.g. `<app>-viewer` as the default tier,
-     `<app>-admin` for admins). Grant: `kanidm group add-members
-     <app>-<role> <user>` — transitive nesting into `<app>-users` via
-     kaniop's group-in-group support passes the scopeMap gate; the role
-     is computed app-side from the groups-claim SPNs
-     (`<role>@<kanidm domain>`, case-sensitive where the app matches
-     exact strings). `grafana` (viewers/editors/admins nested into
-     `grafana-users`) and `jellyfin` (viewers/admins into
-     `jellyfin-users`) are the live examples.
+   groups; empty set → every authorize is AccessDenied). One entry
+   per grant group — always include `openid`, add `groups` only when
+   the app consumes the groups claim:
+   `scopeMap: [{group: <app>-viewers, scopes: [openid, profile, email]},
+   {group: <app>-admins, scopes: [openid, profile, email]}]`.
+3. **Grant groups — all CLI-managed** (no `members` field, no
+   nesting, no kaniop-managed groups; kaniop owns the group objects,
+   the CLI owns membership):
+   - *Single access level*: one `<app>-users` group; grant:
+     `kanidm group add-members <app>-users <user>` (the live example:
+     `onyx`, `hermes`, `immich`, `karakeep`, `outline`, `papra`,
+     `wakapi`, `cyberchef`, `bentopdf`).
+   - *Multiple permission levels*: one `<app>-<tier>` group per tier,
+     each with its own scopeMap entry (e.g. `<app>-viewers` as the
+     default tier, `<app>-admins` for admins). Grant:
+     `kanidm group add-members <app>-<tier> <user>`; the role is
+     computed app-side from the groups-claim SPNs
+     (`<tier>@<kanidm domain>`, case-sensitive where the app matches
+     exact strings). Live examples: `grafana` (viewers/editors/
+     admins), `jellyfin` (viewers/admins), `litellm` (internal/
+     admins), `forgejo` (users/admins/restricted, plus a claimMap
+     value per tier). A shared grant group can back many apps:
+     `media-suite` is referenced by all 7 media gate scopeMaps and
+     middleware assertClaims.
 4. **Credentials** — kaniop emits `<client-name>-kanidm-oauth2-credentials`
    (keys `CLIENT_ID`/`CLIENT_SECRET`, uppercase) in the app's namespace.
    Apps consuming it via **HR-level `valuesFrom`** need a placeholder

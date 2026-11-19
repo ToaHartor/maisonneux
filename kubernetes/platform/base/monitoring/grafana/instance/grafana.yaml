@@ -59,10 +59,10 @@ spec:
       # Depends on groups assigned to users in Kanidm (the `groups` claim
       # carries group SPNs: <group>@<kanidm domain>). Role grants are the
       # CLI-managed groups in oauth2-client.yaml: grafana-admins -> Admin,
-      # grafana-editors -> Editor, and grafana-viewers is the default-role
-      # grant group (membership opens the login via the grafana-users
-      # base group; the role falls through to the Viewer default below,
-      # as does any base-group membership without a role group).
+      # grafana-editors -> Editor; grafana-viewers is the default-role
+      # grant group. Membership in any role group opens the login (the
+      # client's scopeMap, flat model - no base group); a login without
+      # a matching role group falls through to the Viewer default.
       role_attribute_path: "contains(groups[*], 'grafana-admins@${auth_subdomain}.${DOMAIN}') && 'Admin' || contains(groups[*], 'grafana-editors@${auth_subdomain}.${DOMAIN}') && 'Editor' || 'Viewer'"
 
     auth.basic:

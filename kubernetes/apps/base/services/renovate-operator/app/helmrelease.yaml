@@ -97,10 +97,11 @@ spec:
     # v6 authorization model: a job with no access rules and no operator-wide
     # defaults is hidden from every user. Grant full access to the kanidm
     # group created in app/oauth2-client.yaml (CLI-managed renovate-admins,
-    # nested into renovate-users), which fetchUserInfoGroups + the groups
-    # scope surface to the operator. The group value is the group SPN - the
-    # kanidm groups claim carries each transitive group as both a UUID and
-    # an SPN entry, and matching is lowercased exact.
+    # which is also the login gate - admin-only app), which
+    # fetchUserInfoGroups + the groups scope surface to the operator. The
+    # group value is the group SPN - the kanidm groups claim carries each
+    # transitive group as both a UUID and an SPN entry, and matching is
+    # lowercased exact.
     authorization:
       defaults:
         adminGroups:

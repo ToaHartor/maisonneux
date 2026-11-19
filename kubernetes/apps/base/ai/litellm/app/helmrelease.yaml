@@ -108,8 +108,9 @@ spec:
       # the authentik-era litellm_role claim is replaced by the kanidm
       # groups claim (uuid+SPN pairs); litellm-admins members are
       # proxy_admin, everyone else the default internal_user. Login
-      # itself is gated at the IdP by the litellm-users scopeMap
-      # (admin-only app).
+      # itself is gated at the IdP by the per-role-group scopeMap
+      # entries (litellm-internal / litellm-admins, flat model,
+      # admin-only app).
       GENERIC_SCOPE: "openid profile email groups"
       GENERIC_AUTHORIZATION_ENDPOINT: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/ui/oauth2"
       GENERIC_TOKEN_ENDPOINT: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/token"

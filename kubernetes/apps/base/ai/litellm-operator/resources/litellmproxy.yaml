@@ -86,7 +86,8 @@ spec:
     # replaced by the kanidm groups claim (uuid+SPN pairs);
     # litellm-admins members are proxy_admin, everyone else the
     # default internal_user. Login itself is gated at the IdP by the
-    # litellm-users scopeMap (admin-only app).
+    # per-role-group scopeMap entries (litellm-internal / litellm-admins,
+    # flat model, admin-only app).
     - name: GENERIC_SCOPE
       value: "openid profile email groups"
     - name: GENERIC_AUTHORIZATION_ENDPOINT

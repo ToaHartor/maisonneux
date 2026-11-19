@@ -4,11 +4,11 @@
 # Grafana is a native-OIDC app: it runs its own openid-connect login
 # (auth.generic_oauth in grafana.yaml), pointing at this client's
 # per-client issuer (kaniop quirk: the issuer URL is per-client, not
-# the base URL). No traefik gate in front: the base-access group is
-# enforced at the IdP itself - the scopeMap below makes the login
-# available only to members of grafana-users (the base group in this
-# file, with the role groups nested inside it), and grafana's
-# role_attribute_path then maps the membership to a Grafana role.
+# the base URL). No traefik gate in front: access is enforced at the
+# IdP itself - the scopeMap below (one entry per role group, kanidm
+# unions them) makes the login available only to members of the role
+# groups in this file, and grafana's role_attribute_path then maps
+# the membership to a Grafana role.
 #
 # This client belongs to this app's tree on purpose: kaniop emits the
 # CLIENT_ID/CLIENT_SECRET into the grafana-kanidm-oauth2-credentials
@@ -32,15 +32,28 @@ spec:
   # grafana's generic_oauth callback (ks.yaml REDIRECT_URL).
   redirectUrl:
     - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/login/generic_oauth
-  # Base-access group (the grafana-users KanidmGroup in this file):
-  # kanidm intersects the requested scopes with the scope maps of the
-  # groups the user is (transitively) a member of, and denies the
-  # authorize request if they don't cover them (verified in 1.11.2,
-  # process_requested_scopes_for_identity). So only members of
-  # grafana-users - via the nested role groups, or a direct
-  # membership - can complete the login at all.
+  # Login gate at the IdP, one entry per role group: kanidm unions the
+  # scope maps of every group the user is (transitively) a member of,
+  # and denies the authorize step when the requested scopes aren't
+  # covered (verified in 1.11.2,
+  # process_requested_scopes_for_identity). One entry per group keeps
+  # the tree on the flat model - no kaniop-managed gate group whose
+  # membership the reconciler would reconcile back to spec.members;
+  # kaniop owns the group OBJECTS, the CLI owns membership.
   scopeMap:
-    - group: grafana-users
+    - group: grafana-viewers
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    - group: grafana-admins
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+    - group: grafana-editors
       scopes:
         - openid
         - profile
@@ -48,10 +61,9 @@ spec:
         - groups
 ---
 # Default-role (Viewer) grant group. Adding a person here opens the
-# login (via the nesting into grafana-users, below) and lands them on
-# the default Viewer role - the role_attribute_path in grafana.yaml
-# only matches the Admin/Editor groups explicitly, everyone else in
-# the base group falls back to Viewer.
+# login (scopeMap entry above) and lands them on the default Viewer
+# role - the role_attribute_path in grafana.yaml only matches the
+# Admin/Editor groups explicitly, everyone else falls back to Viewer.
 #
 # Membership is intentionally NOT kaniop-managed (no `members` here):
 # day-to-day staffing happens out-of-band with the kanidm CLI
@@ -97,31 +109,3 @@ spec:
     name: kanidm
     namespace: auth-system
   description: "Grafana Editor role group (CLI-managed membership)"
----
-# Base-access group for the grafana login, co-located with the client it
-# guards. Nested into it are the three role groups: kanidm's memberof is
-# transitive, so anyone in grafana-viewers, grafana-admins or
-# grafana-editors is transitively a member of grafana-users, and the
-# client's scopeMap (see above) then admits them to the login. The
-# role_attribute_path in grafana.yaml maps the membership to a Grafana
-# role; the base group is access-only - the role comes from the role
-# groups (viewers is the default).
-#
-# `members` is managed by kaniop (exact-list enforcement), so it lists
-# the role groups and never humans: day-to-day grants happen in the
-# role groups (CLI-managed), never here (a CLI add here would be wiped
-# by the reconciler within a minute, like the media app groups).
-apiVersion: kaniop.rs/v1beta1
-kind: KanidmGroup
-metadata:
-  name: grafana-users
-spec:
-  kanidmRef:
-    # Cross-namespace: the Kanidm instance lives in auth-system.
-    name: kanidm
-    namespace: auth-system
-  description: "Grafana base-access group (grants via the nested role groups)"
-  members:
-    - grafana-viewers
-    - grafana-admins
-    - grafana-editors
