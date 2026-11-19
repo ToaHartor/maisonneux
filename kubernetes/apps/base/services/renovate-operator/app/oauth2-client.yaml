@@ -1,0 +1,89 @@
+---
+# The OAuth2 client for the renovate-operator UI's own OIDC login
+# (kanidm IdP). The operator (mogenius/renovate-operator v6.8.0) runs its
+# own OIDC login (auth.oidc values in the HelmRelease), pointed at this
+# client. No traefik gate: access is enforced at the IdP by the scopeMap
+# below, and job visibility by the operator's group-based authorization
+# (adminGroups, the CLI-managed renovate-admins group nested below).
+#
+# This client belongs to this app's tree on purpose: kaniop emits the
+# CLIENT_ID/CLIENT_SECRET into the renovate-operator-kanidm-oauth2-credentials
+# secret in THIS namespace (services) - the HelmRelease consumes it from
+# here.
+#
+# Role model: the operator reads group memberships from the OIDC "groups"
+# claim (fetchUserInfoGroups + the additionalScopes "groups" in the
+# HelmRelease) and matches them (lowercased, exact) against
+# authorization.defaults.adminGroups = the renovate-admins SPN. kanidm's
+# groups claim carries every transitive group as both a UUID and an SPN
+# entry, so the SPN match works. No user table: the operator session is
+# keyed on the OIDC sub in the session store - nothing to re-link at
+# cutover.
+#
+# PKCE: no opt-out here - the HelmRelease sets auth.oidc.pkceEnabled=true
+# (the operator's documented opt-in, S256 verifier in a cookie), which
+# satisfies kanidm's enforced-PKCE default as-is.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: renovate-operator
+spec:
+  # Cross-namespace: the Kanidm instance lives in auth-system.
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  displayname: Renovate Operator
+  # Landing page after login from the kanidm portal.
+  origin: https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/
+  preferShortUsername: true
+  strictRedirectUrl: true
+  disableConsentPrompt: true
+  # The callback the operator registers (auth.oidc.redirectUrl in the
+  # HelmRelease, the ks REDIRECT_URL variable).
+  redirectUrl:
+    - https://${SUBDOMAIN}.${DOMAIN_WEBSECURE}/auth/callback
+  # Login gate at the IdP (admin-only app): kanidm intersects the
+  # requested scopes with the scope maps of the groups the user is
+  # (transitively) a member of, and denies the authorize step otherwise
+  # (verified in 1.11.2, process_requested_scopes_for_identity). The
+  # scope list is what the operator requests: openid email profile plus
+  # the additionalScopes "groups" (kanidm emits the groups claim only
+  # under the groups scope).
+  scopeMap:
+    - group: renovate-users
+      scopes:
+        - openid
+        - email
+        - profile
+        - groups
+---
+# Base-access group for the renovate-operator login (the scopeMap on the
+# client above admits only its members, transitively). Kaniop-managed:
+# members is the exact nesting list [renovate-admins] - CLI grants on the
+# nested group transitively satisfy the gate, direct human adds here
+# would be wiped by the reconciler.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: renovate-users
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "Renovate operator base-access group (CLI-managed, admin-only app)"
+  members:
+    - renovate-admins
+---
+# Grant group: members become operator admins via the groups claim
+# (authorization.defaults.adminGroups in the HelmRelease matches the
+# group SPN). No members field: CLI-managed -
+# kanidm group add-members renovate-admins <user>.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: renovate-admins
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: auth-system
+  description: "Renovate operator admins (CLI-managed membership)"

@@ -9,8 +9,10 @@ spec:
     labels:
       app.kubernetes.io/name: renovate-operator
   dependsOn:
-    - name: authentik
-      namespace: authentik
+    # The kanidm IdP operator that manages the renovate-operator OAuth2
+    # client (emits the credentials secret in services).
+    - name: kaniop
+      namespace: auth-system
     - name: forgejo
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
@@ -45,6 +47,9 @@ spec:
       # SECRET_KEY_NAME: renovate-webhook-token
       # SECRET_KEY_TYPE: api-key
       # inherited variables
+      # The kanidm IdP subdomain (frozen at 'auth' - the kanidm tree
+      # tracks it, the authentik host is hardcoded to 'idm' now).
+      auth_subdomain: ${auth_subdomain}
       quote: '"'
       patch_dns: ${quote}${patch_dns:=false}${quote}
       traefik_lb_ip: ${traefik_lb_ip}

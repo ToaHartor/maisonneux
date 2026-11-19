@@ -7,7 +7,12 @@ metadata:
 spec:
   releaseName: renovate-operator
   dependsOn:
-    - name: ${APP}-oidc
+    # The OIDC credentials are emitted by kaniop (the kanidm IdP
+    # operator) as the renovate-operator-kanidm-oauth2-credentials secret
+    # in the services namespace. The authentik renovate-operator-oidc
+    # application stays deployed but dormant until the Phase 5 cleanup.
+    - name: kaniop
+      namespace: auth-system
   chartRef:
     kind: OCIRepository
     name: renovate-operator
@@ -24,18 +29,14 @@ spec:
     crds: CreateReplace
 
   valuesFrom:
+    # Kaniop's per-client credentials secret (uppercase keys, unlike the
+    # authentik-era secret's camelCase ones). The authentik-era secret
+    # also carried issuerURL/redirectURL; those are now literals below -
+    # the kaniop secret only has CLIENT_ID/CLIENT_SECRET.
     - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: clientID
+      name: ${APP}-kanidm-oauth2-credentials
+      valuesKey: CLIENT_ID
       targetPath: auth.oidc.clientId
-    - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: issuerURL
-      targetPath: auth.oidc.issuerUrl
-    - kind: Secret
-      name: ${APP}-oidc-authentik-application
-      valuesKey: redirectURL
-      targetPath: auth.oidc.redirectUrl
   postRenderers:
     - kustomize:
         patches:
@@ -45,7 +46,7 @@ spec:
                 value:
                   - ip: "${traefik_lb_ip}"
                     hostnames:
-                    - "idm.${main_domain}"
+                    - "${auth_subdomain}.${DOMAIN_WEBSECURE}"
                     - "${second_domain}"
             target:
               kind: Deployment
@@ -70,22 +71,40 @@ spec:
     auth:
       oidc:
         enabled: true
-        # issuerUrl:   # valuesFrom
-        # redirectUrl:   # valuesFrom
-        # clientId:    # valuesFrom
-        existingSecret: ${APP}-oidc-authentik-application
-        secretKey: clientSecret
+        # Per-client issuer (kaniop quirk: discovery is per-client, not
+        # the base URL) - the Go oidc client appends
+        # /.well-known/openid-configuration to the issuer.
+        issuerUrl: https://${auth_subdomain}.${DOMAIN_WEBSECURE}/oauth2/openid/${APP}
+        # Was valuesFrom the authentik-era secret; now a literal (the
+        # kaniop secret only has CLIENT_ID/CLIENT_SECRET).
+        redirectUrl: "${REDIRECT_URL}"
+        # The operator supports PKCE (S256, cookie-stored verifier) -
+        # enable it so no kanidm-side PKCE opt-out is needed on the client.
+        pkceEnabled: true
+        # kanidm emits the groups claim only under the groups scope; the
+        # operator's default scope set is openid email profile.
+        additionalScopes:
+          - groups
+        # Kanidm's global sign-out (the UI views are /ui-nested, see the
+        # auth-system README endpoint map).
+        logoutUrl: "https://${auth_subdomain}.${DOMAIN_WEBSECURE}/ui/logout"
+        # Kaniop's per-client credentials secret (uppercase keys, unlike
+        # the authentik-era secret's camelCase ones).
+        existingSecret: ${APP}-kanidm-oauth2-credentials
+        secretKey: CLIENT_SECRET
         fetchUserInfoGroups: true
 
     # v6 authorization model: a job with no access rules and no operator-wide
-    # defaults is hidden from every user. Grant full access to the authentik
-    # group created by the oidc-application component (slug
-    # "app: renovate-operator", parent "authentik Admins"), which
-    # fetchUserInfoGroups surfaces to the operator.
+    # defaults is hidden from every user. Grant full access to the kanidm
+    # group created in app/oauth2-client.yaml (CLI-managed renovate-admins,
+    # nested into renovate-users), which fetchUserInfoGroups + the groups
+    # scope surface to the operator. The group value is the group SPN - the
+    # kanidm groups claim carries each transitive group as both a UUID and
+    # an SPN entry, and matching is lowercased exact.
     authorization:
       defaults:
         adminGroups:
-          - "app: renovate-operator"
+          - "renovate-admins@${auth_subdomain}.${main_domain}"
 
     rbac:
       ownNamespaceOnly: false # If own namespace, it creates a serviceAccount which does not have the permission to patch jobs
