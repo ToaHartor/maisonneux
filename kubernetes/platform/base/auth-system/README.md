@@ -492,6 +492,30 @@ OIDC applications. The authentik `proxy-application` components +
     WHERE "sso_user_id" = '<authentik sub>';` (run in the litellm
     postgres pod). No patch still works; the patch keeps the sub
     column consistent with the new IdP.
+  - **forgejo** (`services`): user rows are sub-keyed
+    (`users.login_name` = the IdP sub), but `ACCOUNT_LINKING: auto`
+    makes the cutover self-healing — the first kanidm login fails
+    user creation with the email-already-used error and gitea's
+    auto-linking attaches the new kanidm account to the existing
+    user by email (`ErrEmailAlreadyUsed -> linkAccount`), so no DB
+    patch. Two behavioral notes: (1) the provider was renamed
+    "Authentik" -> "Kanidm", so the callback path is
+    `/user/oauth2/Kanidm/callback` and the pre-cutover
+    `external_login_user` rows (keyed on the old auth source id) are
+    dead but harmless (they surface nothing; the new link row is
+    created by the auto-link); (2) `is_admin`/`is_restricted` are
+    re-synced from the forgejo claim on EVERY login, so a CLI grant
+    to `forgejo-admins`/`forgejo-restricted` takes effect on the
+    user's next sign-in - no manual admin toggle.
+  - **renovate-operator** (`services`): no user table - the operator
+    session is keyed on the OIDC sub in its session store and
+    access is decided per request from the groups claim, so there is
+    nothing to re-link at cutover. The one moving part is
+    `authorization.defaults.adminGroups`, which now matches the
+    kanidm `renovate-admins` group SPN instead of the authentik
+    group slug (the operator lowercases and exact-matches the
+    groups-claim values, and kanidm emits each transitive group as
+    both a UUID and an SPN entry).
   Auto-registered post-cutover rows are unaffected; only pre-cutover
   users need the fix. Check each Phase 4 app's user-table keying
   (sub vs email vs preferred_username) before its cutover — the
