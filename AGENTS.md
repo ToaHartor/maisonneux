@@ -301,3 +301,13 @@ This cluster runs on **Talos Linux**, which pins the node OS and the kubelet tog
 3. Cite the matrix in the review. Do not approve a Kubernetes bump on "patch release" reasoning without confirming Talos supports it — an unchecked matrix is an Unknown, not an approval.
 
 _Flux automatically reconciles changes once the PR is merged._
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in Forgejo Issues on the self-hosted instance the `forgejo` git remote points to (Forgejo 15 LTS), read/written via the REST API with `FORGEJO_TOKEN` or the Web UI; the instance host is resolved from the git remote, never hard-coded in this tree. The forgejo MCP is not supported on this v15 LTS instance. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root (to be created), decision records (ADRs) in the existing `docs/decisions/` tree. See `docs/agents/domain.md`.
