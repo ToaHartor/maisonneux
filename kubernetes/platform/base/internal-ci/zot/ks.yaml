@@ -27,7 +27,7 @@ spec:
     substitute:
       S3_USER: zot-${environment}
       BUCKET_NAME: zot
-      BUCKET_QUOTA: 200Gi
+      BUCKET_QUOTA: 400Gi
       GARAGE_URL: garage-gateway.operators.svc.cluster.local:3900 # Same as the secret
       GARAGE_REGION: garage # Same as the secret
       # inherited variables
