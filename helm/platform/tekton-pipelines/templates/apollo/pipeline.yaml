@@ -4,7 +4,7 @@ metadata:
   name: {{ .Values.apollo.pipelineName }}
   namespace: {{ .Release.Namespace }}
 spec:
-  description: | 
+  description: |
     This pipeline clones a git repo, builds a Docker image with Kaniko and
     pushes it to a registry
   params:
@@ -88,6 +88,8 @@ spec:
         value: "$(params.image-registry)/$(tasks.get-image-meta-{{ $container.name }}.results.yq)"
       - name: TARGET
         value: "{{ $container.target }}"
+      - name: DOCKERFILE
+        value: "{{ $container.dockerfile }}"
     workspaces:
       - name: source
         workspace: shared-data

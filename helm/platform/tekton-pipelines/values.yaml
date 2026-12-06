@@ -17,12 +17,15 @@ apollo:
   containers:
     - name: server
       context: backend/
+      dockerfile: backend/Dockerfile
       target: server
     - name: worker
       context: backend/
+      dockerfile: backend/Dockerfile
       target: worker
     - name: client
-      context: frontend/
+      context: . # frontend/
+      dockerfile: frontend/Dockerfile
       target: release
 
 tachi:
