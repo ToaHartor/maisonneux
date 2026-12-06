@@ -7,3 +7,4 @@ resources:
   - externalsecret.yaml
   - externalservice.yaml
   - s3instance.yaml
+  - garagereferencegrant.yaml

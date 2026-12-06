@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/rajsinghtech/garage-operator/refs/heads/main/schemas/garagereferencegrant_v1beta1.json
+apiVersion: garage.rajsingh.info/v1beta1
+kind: GarageReferenceGrant
+metadata:
+  name: app-bucket-key-access
+spec:
+  # Every namespace that hosts GarageBucket/GarageKey objects (via
+  # kubernetes/common/components/garage-bucket) cross-references the
+  # GarageCluster "garage-gateway" in the operators namespace, which the
+  # operator's reference-grant policy denies unless explicitly granted here.
+  # Add a new app namespace to this list whenever it adopts the
+  # garage-bucket component.
+  from:
+    - kind: GarageBucket
+      namespace: ai
+    - kind: GarageKey
+      namespace: ai
+    - kind: GarageBucket
+      namespace: authentik
+    - kind: GarageKey
+      namespace: authentik
+    - kind: GarageBucket
+      namespace: internal-ci
+    - kind: GarageKey
+      namespace: internal-ci
+    - kind: GarageBucket
+      namespace: otoge
+    - kind: GarageKey
+      namespace: otoge
+    - kind: GarageBucket
+      namespace: postgres
+    - kind: GarageKey
+      namespace: postgres
+    - kind: GarageBucket
+      namespace: services
+    - kind: GarageKey
+      namespace: services
+    - kind: GarageBucket
+      namespace: system-backup
+    - kind: GarageKey
+      namespace: system-backup
+  to:
+    - kind: GarageCluster
+      name: garage-gateway
