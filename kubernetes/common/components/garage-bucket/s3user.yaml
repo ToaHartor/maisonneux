@@ -22,3 +22,4 @@ spec:
         name: ${BUCKET_NAME}
       read: true
       write: true
+      owner: true
